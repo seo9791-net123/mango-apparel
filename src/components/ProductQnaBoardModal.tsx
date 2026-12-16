@@ -32,7 +32,7 @@ interface ProductQnaBoardModalProps {
 const INQUIRY_CATEGORIES: InquiryCategory[] = [
   '사이즈/핏 문의',
   '재고/입고 문의',
-  '배송/통관 문의',
+  '배송/도매 문의',
   '기타',
 ];
 
@@ -246,7 +246,7 @@ export const ProductQnaBoardModal: React.FC<ProductQnaBoardModalProps> = ({
               상품 문의 (Q&amp;A) ({inquiries.length})
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              사이즈, 재입고, 항공특송 및 통관 관련 문의를 자유롭게 남겨주세요.
+              사이즈, 재입고, 국내 배송 및 도·소매 구매 문의를 자유롭게 남겨주세요.
             </p>
           </div>
           <div className="flex items-center gap-2">

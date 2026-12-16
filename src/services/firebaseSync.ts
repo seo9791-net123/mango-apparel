@@ -13,6 +13,8 @@ import {
   NoticeItem,
   HeroConfig,
   SlideBannerItem,
+  BusinessInfo,
+  StaffAccount,
 } from '../types/store';
 
 const STATE_DOC_REF = doc(db, 'mango_apparel', 'store_state');
@@ -30,6 +32,10 @@ export interface FullStoreState {
   notices?: NoticeItem[];
   heroConfig?: HeroConfig;
   banners?: SlideBannerItem[];
+  termsText?: string;
+  privacyText?: string;
+  businessInfo?: BusinessInfo;
+  staffAccounts?: StaffAccount[];
 }
 
 export async function loadStateFromFirestore(): Promise<FullStoreState | null> {

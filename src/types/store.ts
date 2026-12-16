@@ -98,7 +98,7 @@ export type EasyPayProvider = '카카오페이' | '네이버페이' | '토스페
 export type OrderStatus =
   | '입금대기'
   | '결제완료(출고준비)'
-  | '해외직구 출고(항공특송)'
+  | '상품출고(국내택배)'
   | '배송완료'
   | '반품요청'
   | '반품/환불완료';
@@ -121,7 +121,6 @@ export interface OrderRecord {
   recipientName: string;
   phone: string;
   address: string;
-  customsCode: string;
   memo: string;
   paymentMethod: PaymentMethod;
   depositorName?: string;
@@ -130,7 +129,6 @@ export interface OrderRecord {
   subtotal: number;
   shippingFee: number;
   totalAmount: number;
-  exceedsCustomsLimit: boolean;
   status: OrderStatus;
   courier: string;
   trackingNumber: string;
@@ -148,7 +146,6 @@ export interface MemberAccount {
   passwordHash: string;
   name: string;
   phone: string;
-  customsCode?: string;
   createdAt: string;
   createdDateKey?: string;
   grade?: MemberGrade;
@@ -159,7 +156,6 @@ export interface PublicMemberSession {
   id: string;
   name: string;
   phone: string;
-  customsCode?: string;
 }
 
 export interface VisitorLogEntry {
@@ -199,7 +195,7 @@ export interface SlideBannerItem {
   targetCategory: ProductCategory;
 }
 
-export type CurrencyCode = 'KRW' | 'USD';
+export type CurrencyCode = 'KRW';
 export type SupplierPaymentStatus = '미지급' | '지급완료';
 
 export interface SupplierInboundRecord {
@@ -236,12 +232,12 @@ export interface InventoryRecord {
   updatedAt: string;
 }
 
-export type BankAccountType = '한국 원화(KRW) 통장' | '해외 외화(USD) 통장';
+export type BankAccountType = '한국 원화(KRW) 통장' | '도매 정산(KRW) 통장';
 export type LedgerEntryType = '입금' | '출금';
 export type LedgerCategory =
   | '상품판매매출'
   | '업체매입대금'
-  | '항공특송배송비'
+  | '국내택배배송비'
   | '환불출금'
   | '운영경비'
   | '기타';
@@ -263,7 +259,7 @@ export interface BankLedgerEntry {
 export type InquiryCategory =
   | '사이즈/핏 문의'
   | '재고/입고 문의'
-  | '배송/통관 문의'
+  | '배송/도매 문의'
   | '기타';
 
 export interface ProductInquiry {
@@ -279,3 +275,36 @@ export interface ProductInquiry {
   answer?: string;
   answeredAt?: string;
 }
+
+export interface BusinessInfo {
+  companyName: string;
+  ceoName: string;
+  businessNumber: string;
+  mailOrderNumber: string;
+  csHours: string;
+  csEmail: string;
+  kakaoChannelId: string;
+  kakaoChannelUrl: string;
+}
+
+export type StaffRole = 'ADMIN' | 'SALES' | 'ACCOUNTING';
+
+export interface StaffAccount {
+  id: string;
+  passwordSalt: string;
+  passwordHash: string;
+  name: string;
+  position: string;
+  department: string;
+  role: StaffRole;
+  createdAt: string;
+  isActive: boolean;
+}
+
+export interface AdminSession {
+  username: string;
+  name: string;
+  position: string;
+  role: StaffRole;
+}
+

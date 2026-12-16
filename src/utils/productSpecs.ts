@@ -72,7 +72,7 @@ export function getStoryPoints(product: Product): ProductStoryPoint[] {
       description:
         product.longDescription ||
         product.description ||
-        '해외 직구 정품 검수를 거친 고품질 기능성 원단으로 하루 종일 가볍고 산뜻한 착용감을 제공합니다.',
+        '철저한 정품 및 품질 검수를 거친 고품질 기능성 원단으로 하루 종일 가볍고 산뜻한 착용감을 제공합니다.',
       imageUrl: secondary,
     },
     {

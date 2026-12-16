@@ -19,7 +19,6 @@ interface MemberManagementTabProps {
     memberId: string,
     updates: {
       grade: MemberGrade;
-      customsCode?: string;
       adminMemo: string;
     }
   ) => void;
@@ -43,11 +42,7 @@ export function countOrdersForMember(
       order.recipientName.trim() === member.name.trim() &&
       memberPhone.length >= 8 &&
       normalizePhone(order.phone) === memberPhone;
-    const sameCustoms =
-      Boolean(member.customsCode) &&
-      order.customsCode.trim().toUpperCase() ===
-        member.customsCode?.trim().toUpperCase();
-    return sameNameAndPhone || sameCustoms;
+    return sameNameAndPhone;
   }).length;
 }
 
@@ -100,7 +95,6 @@ export const MemberManagementTab: React.FC<MemberManagementTabProps> = ({
   // 정보 수정 모달 상태
   const [editingMember, setEditingMember] = useState<MemberAccount | null>(null);
   const [editGrade, setEditGrade] = useState<MemberGrade>('일반');
-  const [editCustomsCode, setEditCustomsCode] = useState('');
   const [editMemo, setEditMemo] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -111,19 +105,19 @@ export const MemberManagementTab: React.FC<MemberManagementTabProps> = ({
 
   const summary = useMemo(() => {
     let monthlyNew = 0;
-    let customsRegistered = 0;
+    let vipCount = 0;
     for (const m of members) {
       if (isCreatedInMonth(m, currentMonth)) {
         monthlyNew++;
       }
-      if (m.customsCode && /^P\d{12}$/.test(m.customsCode.trim().toUpperCase())) {
-        customsRegistered++;
+      if ((m.grade || '일반') === 'VIP') {
+        vipCount++;
       }
     }
     return {
       total: members.length,
       monthlyNew,
-      customsRegistered,
+      vipCount,
     };
   }, [members, currentMonth]);
 
@@ -152,7 +146,6 @@ export const MemberManagementTab: React.FC<MemberManagementTabProps> = ({
   const openEditModal = (member: MemberAccount) => {
     setEditingMember(member);
     setEditGrade(member.grade || '일반');
-    setEditCustomsCode(member.customsCode || '');
     setEditMemo(member.adminMemo || '');
     setEditError(null);
   };
@@ -162,17 +155,8 @@ export const MemberManagementTab: React.FC<MemberManagementTabProps> = ({
     if (!editingMember) return;
     setEditError(null);
 
-    const normalizedCustoms = editCustomsCode.trim().toUpperCase();
-    if (normalizedCustoms && !/^P\d{12}$/.test(normalizedCustoms)) {
-      setEditError(
-        '개인통관고유부호를 입력하시는 경우 P로 시작하는 13자리(P + 숫자 12자리)여야 합니다.'
-      );
-      return;
-    }
-
     onUpdateMember(editingMember.id, {
       grade: editGrade,
-      customsCode: normalizedCustoms || undefined,
       adminMemo: editMemo.trim(),
     });
     setEditingMember(null);
@@ -232,19 +216,19 @@ export const MemberManagementTab: React.FC<MemberManagementTabProps> = ({
         <div className="p-5 rounded-xl border border-zinc-200 bg-white">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-zinc-500">
-              개인통관고유부호 등록 완료 회원
+              VIP · 도매 우대 회원
             </span>
             <ShieldCheck className="w-4 h-4 text-emerald-700" />
           </div>
           <p className="mt-2.5 text-2xl font-bold text-zinc-950 tabular-nums">
-            {summary.customsRegistered.toLocaleString('ko-KR')}명
+            {summary.vipCount.toLocaleString('ko-KR')}명
           </p>
           <p className="mt-1 text-[11px] text-zinc-500 tabular-nums">
-            등록률{' '}
+            전체 회원 대비{' '}
             {summary.total > 0
-              ? Math.round((summary.customsRegistered / summary.total) * 100)
+              ? Math.round((summary.vipCount / summary.total) * 100)
               : 0}
-            % (해외직구 즉시 주문 가능)
+            % (도·소매 단골 우대)
           </p>
         </div>
       </div>
@@ -292,7 +276,6 @@ export const MemberManagementTab: React.FC<MemberManagementTabProps> = ({
                 <th className="py-3 px-3.5 font-semibold">아이디</th>
                 <th className="py-3 px-3.5 font-semibold">이름</th>
                 <th className="py-3 px-3.5 font-semibold">휴대폰 번호</th>
-                <th className="py-3 px-3.5 font-semibold">개인통관고유부호</th>
                 <th className="py-3 px-3.5 font-semibold text-right">누적 주문</th>
                 <th className="py-3 px-3.5 font-semibold">회원 등급</th>
                 <th className="py-3 px-3.5 font-semibold">관리 메모</th>
@@ -302,7 +285,7 @@ export const MemberManagementTab: React.FC<MemberManagementTabProps> = ({
             <tbody className="divide-y divide-zinc-200">
               {filteredMembers.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-zinc-500">
+                  <td colSpan={8} className="py-12 text-center text-zinc-500">
                     조건에 일치하는 회원이 없습니다.
                   </td>
                 </tr>
@@ -311,7 +294,6 @@ export const MemberManagementTab: React.FC<MemberManagementTabProps> = ({
                   const grade: MemberGrade = member.grade || '일반';
                   const badge = getGradeBadge(grade);
                   const orderCount = countOrdersForMember(member, orders);
-                  const hasCustoms = Boolean(member.customsCode);
 
                   return (
                     <tr key={member.id} className="hover:bg-zinc-50/70">
@@ -326,20 +308,6 @@ export const MemberManagementTab: React.FC<MemberManagementTabProps> = ({
                       </td>
                       <td className="py-3 px-3.5 text-zinc-700 tabular-nums">
                         {member.phone}
-                      </td>
-                      <td className="py-3 px-3.5">
-                        {hasCustoms ? (
-                          <span className="inline-flex items-center gap-1.5 font-mono text-zinc-900">
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-sans font-semibold">
-                              등록
-                            </span>
-                            <span>{member.customsCode}</span>
-                          </span>
-                        ) : (
-                          <span className="px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-500 text-[11px]">
-                            미등록
-                          </span>
-                        )}
                       </td>
                       <td className="py-3 px-3.5 text-right font-semibold tabular-nums text-zinc-900">
                         {orderCount}건
@@ -454,20 +422,6 @@ export const MemberManagementTab: React.FC<MemberManagementTabProps> = ({
                     </button>
                   ))}
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  개인통관고유부호 (선택)
-                </label>
-                <input
-                  type="text"
-                  maxLength={13}
-                  value={editCustomsCode}
-                  onChange={(e) => setEditCustomsCode(e.target.value.toUpperCase())}
-                  placeholder="P123456789012 (미등록 시 공란)"
-                  className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm font-mono uppercase focus:outline-none focus:border-amber-500"
-                />
               </div>
 
               <div>

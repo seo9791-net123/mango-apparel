@@ -7,15 +7,19 @@ import {
   INITIAL_SLIDE_BANNERS,
 } from './data/initialProducts';
 import {
+  DEFAULT_BUSINESS_INFO,
   INITIAL_INBOUNDS,
   INITIAL_INQUIRIES,
   INITIAL_INVENTORY,
   INITIAL_LEDGER,
   INITIAL_MEMBERS,
   INITIAL_ORDERS,
+  INITIAL_STAFF_ACCOUNTS,
 } from './data/initialErpData';
 import {
+  AdminSession,
   BankLedgerEntry,
+  BusinessInfo,
   CartItem,
   HeroConfig,
   InventoryRecord,
@@ -30,6 +34,7 @@ import {
   ProductInquiry,
   PublicMemberSession,
   SlideBannerItem,
+  StaffAccount,
   SupplierInboundRecord,
   VisitorLogEntry,
 } from './types/store';
@@ -55,6 +60,7 @@ import { AdminDashboardModal } from './components/AdminDashboardModal';
 import { NoticeModal } from './components/NoticeModal';
 import { ProductQnaBoardModal } from './components/ProductQnaBoardModal';
 import { Footer } from './components/Footer';
+import { LegalPolicyModal } from './components/LegalPolicyModal';
 
 const STORAGE_PRODUCTS_KEY = 'mango_apparel_products_v3';
 const STORAGE_CART_KEY = 'mango_apparel_cart_v1';
@@ -62,6 +68,7 @@ const STORAGE_MEMBERS_LEGACY_KEY = 'mango_apparel_members_v1';
 const STORAGE_MEMBERS_KEY = 'mango_apparel_members_v2';
 const STORAGE_MEMBER_SESSION_KEY = 'mango_apparel_member_session_v1';
 const STORAGE_ADMIN_FLAG_KEY = 'mango_apparel_admin_flag_v1';
+const STORAGE_ADMIN_SESSION_KEY = 'mango_apparel_admin_session_v1';
 const STORAGE_ORDERS_KEY = 'mango_apparel_orders_v3';
 const STORAGE_QUOTA_ERROR_MESSAGE =
   '저장 공간이 부족합니다. 불필요한 상품이나 배너를 삭제하거나 사진 장수를 줄여주세요.';
@@ -74,6 +81,8 @@ const STORAGE_NOTICES_KEY = 'mango_apparel_notices_v3';
 const STORAGE_NOTICE_HIDE_DATE_KEY = 'mango_apparel_notice_hide_date_v1';
 const STORAGE_HERO_KEY = 'mango_apparel_hero_v2';
 const STORAGE_BANNERS_KEY = 'mango_apparel_banners_v2';
+const STORAGE_BUSINESS_KEY = 'mango_apparel_business_v1';
+const STORAGE_STAFF_KEY = 'mango_apparel_staff_v1';
 const SESSION_VISITED_KEY = 'mango_apparel_visited_session_v1';
 
 function loadJsonStorage<T>(key: string, fallback: T): T {
@@ -86,14 +95,153 @@ function loadJsonStorage<T>(key: string, fallback: T): T {
   }
 }
 
+function normalizeHeroConfig(hero: HeroConfig): HeroConfig {
+  if (!hero) return DEFAULT_HERO_CONFIG;
+  if (
+    hero.eyebrow?.includes('OVERSEAS') ||
+    hero.headline?.includes('해외 직구') ||
+    hero.description?.includes('해외 직구')
+  ) {
+    return {
+      ...DEFAULT_HERO_CONFIG,
+      imageUrl: hero.imageUrl || DEFAULT_HERO_CONFIG.imageUrl,
+      imageSettings: hero.imageSettings,
+    };
+  }
+  return hero;
+}
+
+function normalizeProducts(products: Product[]): Product[] {
+  return products.map((p) => {
+    const initialMatch = INITIAL_PRODUCTS.find((ip) => ip.id === p.id);
+    if (
+      initialMatch &&
+      (p.description?.includes('해외') ||
+        p.description?.includes('항공특송') ||
+        p.originNote?.includes('해외'))
+    ) {
+      return {
+        ...p,
+        description: initialMatch.description,
+        originNote: initialMatch.originNote,
+      };
+    }
+    return {
+      ...p,
+      description: p.description
+        .replace(/해외 직구/g, '국내 도·소매')
+        .replace(/항공특송/g, '국내 택배'),
+      originNote: p.originNote
+        ? p.originNote
+            .replace(/해외 직구 물류센터/g, '국내 물류센터')
+            .replace(/해외 직구/g, '국내 도·소매')
+            .replace(/항공특송/g, '국내 택배')
+        : p.originNote,
+    };
+  });
+}
+
+function normalizeNotices(notices: NoticeItem[]): NoticeItem[] {
+  return notices.map((n) => {
+    const defaultMatch = INITIAL_NOTICES.find((dn) => dn.id === n.id);
+    if (
+      defaultMatch &&
+      (n.title.includes('해외') ||
+        n.title.includes('개인통관고유부호') ||
+        n.title.includes('항공특송') ||
+        n.content.includes('해외') ||
+        n.content.includes('개인통관고유부호'))
+    ) {
+      return defaultMatch;
+    }
+    return n;
+  });
+}
+
+function normalizeOrders(orders: OrderRecord[]): OrderRecord[] {
+  return orders.map((o) => {
+    const rawStatus = o.status as string;
+    const status: OrderStatus =
+      rawStatus === '해외직구 출고(항공특송)'
+        ? '상품출고(국내택배)'
+        : o.status;
+    return {
+      ...o,
+      status,
+    };
+  });
+}
+
+function normalizeInbounds(inbounds: SupplierInboundRecord[]): SupplierInboundRecord[] {
+  return inbounds.map((item) => {
+    const isUsd = (item.currency as string) === 'USD';
+    const krwTotal = item.krwEquivalent || item.totalAmount;
+    const supplierName =
+      item.supplierName === '해외 직구 거래처 (아우룸 텍스타일)'
+        ? '아우룸 텍스타일 (국내 도매)'
+        : item.supplierName;
+    return {
+      ...item,
+      supplierName,
+      currency: 'KRW',
+      unitPrice: isUsd && item.quantity > 0 ? Math.round(krwTotal / item.quantity) : item.unitPrice,
+      totalAmount: isUsd ? krwTotal : item.totalAmount,
+      krwEquivalent: krwTotal,
+    };
+  });
+}
+
+function normalizeLedger(ledger: BankLedgerEntry[]): BankLedgerEntry[] {
+  return ledger.map((l) => {
+    const rawCategory = l.category as string;
+    const rawAccount = l.accountType as string;
+    const isUsd = (l.currency as string) === 'USD';
+    return {
+      ...l,
+      category:
+        rawCategory === '항공특송배송비' ? '국내택배배송비' : l.category,
+      accountType:
+        rawAccount === '해외 외화(USD) 통장'
+          ? '도매 정산(KRW) 통장'
+          : l.accountType,
+      amount: isUsd ? l.krwAmount : l.amount,
+      currency: 'KRW',
+    };
+  });
+}
+
+function normalizeInquiries(inquiries: ProductInquiry[]): ProductInquiry[] {
+  return inquiries.map((inq) => ({
+    ...inq,
+    category:
+      (inq.category as string) === '배송/통관 문의'
+        ? '배송/도매 문의'
+        : inq.category,
+  }));
+}
+
+function normalizeLegalText(text: string | undefined): string {
+  if (!text) return '';
+  if (
+    text.includes('해외 직구') ||
+    text.includes('개인통관고유부호') ||
+    text.includes('항공특송')
+  ) {
+    return '';
+  }
+  return text;
+}
+
 function loadStoredProducts(): Product[] {
   const parsed = loadJsonStorage<Product[]>(STORAGE_PRODUCTS_KEY, INITIAL_PRODUCTS);
-  return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_PRODUCTS;
+  return Array.isArray(parsed) && parsed.length > 0
+    ? normalizeProducts(parsed)
+    : INITIAL_PRODUCTS;
 }
 
 function loadStoredNotices(): NoticeItem[] {
   const parsed = loadJsonStorage<NoticeItem[]>(STORAGE_NOTICES_KEY, INITIAL_NOTICES);
-  return Array.isArray(parsed) ? parsed : INITIAL_NOTICES;
+  return Array.isArray(parsed) ? normalizeNotices(parsed) : INITIAL_NOTICES;
 }
 
 function loadStoredBanners(): SlideBannerItem[] {
@@ -104,12 +252,27 @@ function loadStoredBanners(): SlideBannerItem[] {
   return Array.isArray(parsed) ? parsed : INITIAL_SLIDE_BANNERS;
 }
 
-function loadStoredAdminFlag(): boolean {
+function loadStoredAdminSession(): AdminSession | null {
   try {
-    return localStorage.getItem(STORAGE_ADMIN_FLAG_KEY) === 'true';
+    const raw = localStorage.getItem(STORAGE_ADMIN_SESSION_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as AdminSession;
+      if (parsed && parsed.username && parsed.role) {
+        return parsed;
+      }
+    }
+    if (localStorage.getItem(STORAGE_ADMIN_FLAG_KEY) === 'true') {
+      return {
+        username: 'admin',
+        name: '최고관리자',
+        position: '',
+        role: 'ADMIN',
+      };
+    }
   } catch {
-    return false;
+    // ignore
   }
+  return null;
 }
 
 function findEntryPopupNotice(notices: NoticeItem[]): NoticeItem | null {
@@ -162,17 +325,27 @@ export default function App() {
   const [currentMember, setCurrentMember] = useState<PublicMemberSession | null>(() =>
     loadJsonStorage<PublicMemberSession | null>(STORAGE_MEMBER_SESSION_KEY, null)
   );
-  const [isAdmin, setIsAdmin] = useState<boolean>(loadStoredAdminFlag);
+  const [adminSession, setAdminSession] = useState<AdminSession | null>(
+    loadStoredAdminSession
+  );
+  const isAdmin = Boolean(adminSession);
+  const currentAdminRole = adminSession?.role || null;
+  const isSuperAdmin = currentAdminRole === 'ADMIN';
+  const canManageOps = currentAdminRole === 'ADMIN' || currentAdminRole === 'SALES';
+  const canManageLedger =
+    currentAdminRole === 'ADMIN' || currentAdminRole === 'ACCOUNTING';
+  const canAnswerQna = currentAdminRole === 'ADMIN' || currentAdminRole === 'SALES';
+
   const [orders, setOrders] = useState<OrderRecord[]>(() => {
     const parsed = loadJsonStorage<OrderRecord[]>(STORAGE_ORDERS_KEY, INITIAL_ORDERS);
-    return Array.isArray(parsed) ? parsed : INITIAL_ORDERS;
+    return Array.isArray(parsed) ? normalizeOrders(parsed) : INITIAL_ORDERS;
   });
   const [inbounds, setInbounds] = useState<SupplierInboundRecord[]>(() => {
     const parsed = loadJsonStorage<SupplierInboundRecord[]>(
       STORAGE_INBOUNDS_KEY,
       INITIAL_INBOUNDS
     );
-    return Array.isArray(parsed) ? parsed : INITIAL_INBOUNDS;
+    return Array.isArray(parsed) ? normalizeInbounds(parsed) : INITIAL_INBOUNDS;
   });
   const [inventory, setInventory] = useState<InventoryRecord[]>(() => {
     const parsed = loadJsonStorage<InventoryRecord[]>(
@@ -186,23 +359,35 @@ export default function App() {
       STORAGE_LEDGER_KEY,
       INITIAL_LEDGER
     );
-    return Array.isArray(parsed) ? parsed : INITIAL_LEDGER;
+    return Array.isArray(parsed) ? normalizeLedger(parsed) : INITIAL_LEDGER;
   });
   const [inquiries, setInquiries] = useState<ProductInquiry[]>(() => {
     const parsed = loadJsonStorage<ProductInquiry[]>(
       STORAGE_INQUIRIES_KEY,
       INITIAL_INQUIRIES
     );
-    return Array.isArray(parsed) ? parsed : INITIAL_INQUIRIES;
+    return Array.isArray(parsed) ? normalizeInquiries(parsed) : INITIAL_INQUIRIES;
   });
   const [visitorLogs, setVisitorLogs] = useState<VisitorLogEntry[]>(() =>
     loadJsonStorage<VisitorLogEntry[]>(STORAGE_VISITORS_KEY, [])
   );
   const [notices, setNotices] = useState<NoticeItem[]>(loadStoredNotices);
   const [heroConfig, setHeroConfig] = useState<HeroConfig>(() =>
-    loadJsonStorage<HeroConfig>(STORAGE_HERO_KEY, DEFAULT_HERO_CONFIG)
+    normalizeHeroConfig(
+      loadJsonStorage<HeroConfig>(STORAGE_HERO_KEY, DEFAULT_HERO_CONFIG)
+    )
   );
   const [banners, setBanners] = useState<SlideBannerItem[]>(loadStoredBanners);
+  const [businessInfo, setBusinessInfo] = useState<BusinessInfo>(() =>
+    loadJsonStorage<BusinessInfo>(STORAGE_BUSINESS_KEY, DEFAULT_BUSINESS_INFO)
+  );
+  const [staffAccounts, setStaffAccounts] = useState<StaffAccount[]>(() => {
+    const parsed = loadJsonStorage<StaffAccount[]>(
+      STORAGE_STAFF_KEY,
+      INITIAL_STAFF_ACCOUNTS
+    );
+    return Array.isArray(parsed) ? parsed : INITIAL_STAFF_ACCOUNTS;
+  });
 
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory>('전체상품');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -214,6 +399,52 @@ export default function App() {
   const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(false);
   const [isHeroBannerEditorOpen, setIsHeroBannerEditorOpen] = useState(false);
   const [isQnaModalOpen, setIsQnaModalOpen] = useState(false);
+
+  const [customTermsText, setCustomTermsText] = useState<string>(() =>
+    normalizeLegalText(localStorage.getItem('mango_apparel_terms_v1') || '')
+  );
+  const [customPrivacyText, setCustomPrivacyText] = useState<string>(() =>
+    normalizeLegalText(localStorage.getItem('mango_apparel_privacy_v1') || '')
+  );
+  const [legalModalOpen, setLegalModalOpen] = useState(false);
+  const [legalModalType, setLegalModalType] = useState<'terms' | 'privacy'>('terms');
+
+  const handleOpenTerms = () => {
+    setLegalModalType('terms');
+    setLegalModalOpen(true);
+  };
+  const handleOpenPrivacy = () => {
+    setLegalModalType('privacy');
+    setLegalModalOpen(true);
+  };
+  const handleSaveLegalPolicies = (terms: string, privacy: string) => {
+    if (!isSuperAdmin) return;
+    setCustomTermsText(terms);
+    setCustomPrivacyText(privacy);
+    try {
+      localStorage.setItem('mango_apparel_terms_v1', terms);
+      localStorage.setItem('mango_apparel_privacy_v1', privacy);
+    } catch {}
+    saveStateToFirestore({
+      products,
+      cart,
+      members,
+      orders,
+      inbounds,
+      inventory,
+      ledger,
+      inquiries,
+      visitorLogs,
+      notices,
+      heroConfig,
+      banners,
+      termsText: terms,
+      privacyText: privacy,
+      businessInfo,
+      staffAccounts,
+    });
+    showToast('이용약관 및 개인정보처리방침 내용이 저장되었습니다.');
+  };
 
   // 공지 팝업 상태 (첫 접속 팝업 또는 공지 클릭 상세 보기)
   const [activeNoticeModal, setActiveNoticeModal] = useState<{
@@ -321,23 +552,39 @@ export default function App() {
     persistStorage(STORAGE_BANNERS_KEY, banners);
   }, [banners, persistStorage]);
 
+  useEffect(() => {
+    persistStorage(STORAGE_BUSINESS_KEY, businessInfo);
+  }, [businessInfo, persistStorage]);
+
+  useEffect(() => {
+    persistStorage(STORAGE_STAFF_KEY, staffAccounts);
+  }, [staffAccounts, persistStorage]);
+
   // Firebase 실시간 동기화 (마운트 시 로드, 변경 시 클라우드 저장)
   useEffect(() => {
     let cancelled = false;
     loadStateFromFirestore().then((remote) => {
       if (cancelled || !remote) return;
-      if (remote.products) setProducts(remote.products);
+      if (remote.products) setProducts(normalizeProducts(remote.products));
       if (remote.cart) setCart(remote.cart);
       if (remote.members) setMembers(remote.members);
-      if (remote.orders) setOrders(remote.orders);
-      if (remote.inbounds) setInbounds(remote.inbounds);
+      if (remote.orders) setOrders(normalizeOrders(remote.orders));
+      if (remote.inbounds) setInbounds(normalizeInbounds(remote.inbounds));
       if (remote.inventory) setInventory(remote.inventory);
-      if (remote.ledger) setLedger(remote.ledger);
-      if (remote.inquiries) setInquiries(remote.inquiries);
+      if (remote.ledger) setLedger(normalizeLedger(remote.ledger));
+      if (remote.inquiries) setInquiries(normalizeInquiries(remote.inquiries));
       if (remote.visitorLogs) setVisitorLogs(remote.visitorLogs);
-      if (remote.notices) setNotices(remote.notices);
-      if (remote.heroConfig) setHeroConfig(remote.heroConfig);
+      if (remote.notices) setNotices(normalizeNotices(remote.notices));
+      if (remote.heroConfig) setHeroConfig(normalizeHeroConfig(remote.heroConfig));
       if (remote.banners) setBanners(remote.banners);
+      if (remote.termsText !== undefined) {
+        setCustomTermsText(normalizeLegalText(remote.termsText));
+      }
+      if (remote.privacyText !== undefined) {
+        setCustomPrivacyText(normalizeLegalText(remote.privacyText));
+      }
+      if (remote.businessInfo) setBusinessInfo(remote.businessInfo);
+      if (remote.staffAccounts) setStaffAccounts(remote.staffAccounts);
       showToast("Firebase('mango-apparel') 클라우드 데이터 연동 완료");
     });
     return () => {
@@ -360,6 +607,10 @@ export default function App() {
         notices,
         heroConfig,
         banners,
+        termsText: customTermsText,
+        privacyText: customPrivacyText,
+        businessInfo,
+        staffAccounts,
       });
     }, 600);
     return () => window.clearTimeout(timer);
@@ -376,6 +627,10 @@ export default function App() {
     notices,
     heroConfig,
     banners,
+    customTermsText,
+    customPrivacyText,
+    businessInfo,
+    staffAccounts,
   ]);
 
   // 실제 방문자 IP 및 국가 조회 (관리자 로그인 상태 & 당일 동일 IP/세션 제외)
@@ -383,7 +638,7 @@ export default function App() {
     if (visitorTrackedRef.current) return;
     visitorTrackedRef.current = true;
 
-    const alreadyAdmin = loadStoredAdminFlag();
+    const alreadyAdmin = Boolean(loadStoredAdminSession());
     if (alreadyAdmin) return;
 
     try {
@@ -432,7 +687,7 @@ export default function App() {
         }
       }
 
-      if (cancelled || !ip || loadStoredAdminFlag()) return;
+      if (cancelled || !ip || Boolean(loadStoredAdminSession())) return;
 
       const todayKey = getTodayDateKey();
       try {
@@ -482,6 +737,7 @@ export default function App() {
     (isAdmin && isAdminDashboardOpen) ||
     isHeroBannerEditorOpen ||
     isQnaModalOpen ||
+    legalModalOpen ||
     Boolean(activeNoticeModal);
 
   useEffect(() => {
@@ -576,7 +832,7 @@ export default function App() {
 
   const shouldTriggerFulfillment = (status: OrderStatus): boolean =>
     status === '결제완료(출고준비)' ||
-    status === '해외직구 출고(항공특송)' ||
+    status === '상품출고(국내택배)' ||
     status === '배송완료';
 
   const applyInventoryDelta = (
@@ -684,11 +940,12 @@ export default function App() {
     }
   };
 
-  // 회원/관리자 인증 핸들러
+  // 회원/관리자·직원 인증 핸들러
   const handleMemberLoginSuccess = (session: PublicMemberSession) => {
-    setIsAdmin(false);
+    setAdminSession(null);
     try {
       localStorage.removeItem(STORAGE_ADMIN_FLAG_KEY);
+      localStorage.removeItem(STORAGE_ADMIN_SESSION_KEY);
     } catch {
       // ignore
     }
@@ -700,35 +957,41 @@ export default function App() {
     setMembers((prev) => [...prev, newMember]);
   };
 
-  const handleAdminLoginSuccess = () => {
+  const handleAdminLoginSuccess = (session: AdminSession) => {
     setCurrentMember(null);
-    setIsAdmin(true);
+    setAdminSession(session);
     try {
       localStorage.setItem(STORAGE_ADMIN_FLAG_KEY, 'true');
+      localStorage.setItem(STORAGE_ADMIN_SESSION_KEY, JSON.stringify(session));
     } catch {
       // ignore
     }
     setIsAdminDashboardOpen(true);
-    showToast('관리자 모드로 로그인되었습니다.');
+    showToast(
+      session.role === 'ADMIN' && session.username === 'admin'
+        ? '최고관리자 모드로 로그인되었습니다.'
+        : `${session.name}${session.position ? ` ${session.position}` : ''} 계정으로 로그인되었습니다.`
+    );
   };
 
   const handleLogout = () => {
     const wasAdmin = isAdmin;
     setCurrentMember(null);
-    setIsAdmin(false);
+    setAdminSession(null);
     setIsAdminDashboardOpen(false);
     try {
       localStorage.removeItem(STORAGE_ADMIN_FLAG_KEY);
+      localStorage.removeItem(STORAGE_ADMIN_SESSION_KEY);
       localStorage.removeItem(STORAGE_MEMBER_SESSION_KEY);
     } catch {
       // ignore
     }
-    showToast(wasAdmin ? '관리자 로그아웃 되었습니다.' : '로그아웃 되었습니다.');
+    showToast(wasAdmin ? '관리자/직원 로그아웃 되었습니다.' : '로그아웃 되었습니다.');
   };
 
-  // 관리자 전용 상품/공지/히어로/배너 관리 핸들러
+  // 권한별 상품/공지/히어로/배너 관리 핸들러
   const handleAddProduct = (newProduct: Product): boolean => {
-    if (!isAdmin) return false;
+    if (!canManageOps) return false;
     const nextProducts = [newProduct, ...products];
     if (!persistStorage(STORAGE_PRODUCTS_KEY, nextProducts)) {
       return false;
@@ -740,7 +1003,7 @@ export default function App() {
   };
 
   const handleUpdateProduct = (updatedProduct: Product): boolean => {
-    if (!isAdmin) return false;
+    if (!canManageOps) return false;
     const nextProducts = products.map((p) =>
       p.id === updatedProduct.id ? updatedProduct : p
     );
@@ -753,26 +1016,26 @@ export default function App() {
   };
 
   const handleDeleteProduct = (productId: string) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     setProducts((prev) => prev.filter((p) => p.id !== productId));
     setCart((prev) => prev.filter((item) => item.productId !== productId));
     showToast('선택한 상품이 삭제되었습니다.');
   };
 
   const handleResetSamples = () => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     setProducts(INITIAL_PRODUCTS);
     showToast('초기 샘플 상품 8종으로 복원되었습니다.');
   };
 
   const handleAddNotice = (newNotice: NoticeItem) => {
-    if (!isAdmin) return;
+    if (!isSuperAdmin) return;
     setNotices((prev) => [newNotice, ...prev]);
     showToast('새 공지사항이 등록되었습니다.');
   };
 
   const handleUpdateNotice = (updatedNotice: NoticeItem) => {
-    if (!isAdmin) return;
+    if (!isSuperAdmin) return;
     setNotices((prev) =>
       prev.map((n) => (n.id === updatedNotice.id ? updatedNotice : n))
     );
@@ -780,19 +1043,19 @@ export default function App() {
   };
 
   const handleDeleteNotice = (noticeId: string) => {
-    if (!isAdmin) return;
+    if (!isSuperAdmin) return;
     setNotices((prev) => prev.filter((n) => n.id !== noticeId));
     showToast('공지사항이 삭제되었습니다.');
   };
 
   const handleResetNotices = () => {
-    if (!isAdmin) return;
+    if (!isSuperAdmin) return;
     setNotices(INITIAL_NOTICES);
     showToast('기본 공지사항 3건으로 복원되었습니다.');
   };
 
   const handleUpdateHero = (nextHero: HeroConfig): boolean => {
-    if (!isAdmin) return false;
+    if (!isSuperAdmin) return false;
     if (!persistStorage(STORAGE_HERO_KEY, nextHero)) {
       return false;
     }
@@ -802,7 +1065,7 @@ export default function App() {
   };
 
   const handleSaveBanner = (banner: SlideBannerItem, isNew: boolean): boolean => {
-    if (!isAdmin) return false;
+    if (!isSuperAdmin) return false;
     const nextBanners = isNew
       ? [...banners, banner]
       : banners.map((b) => (b.id === banner.id ? banner : b));
@@ -815,14 +1078,14 @@ export default function App() {
   };
 
   const handleDeleteBanner = (bannerId: string) => {
-    if (!isAdmin) return;
+    if (!isSuperAdmin) return;
     setBanners((prev) => prev.filter((b) => b.id !== bannerId));
     showToast('슬라이드 배너가 삭제되었습니다.');
   };
 
   // ERP 통합 관리 핸들러 (입고 · 재고 · 배송/반품 · 통장장부)
   const handleAddInbound = (record: SupplierInboundRecord) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     setInbounds((prev) => [record, ...prev]);
 
     const skuKey = `${record.productId}__${record.size}__${record.color}`;
@@ -864,14 +1127,11 @@ export default function App() {
         id: `ldg-inb-${record.id}`,
         transactionDate: record.inboundDate,
         type: '출금',
-        accountType:
-          record.currency === 'KRW'
-            ? '한국 원화(KRW) 통장'
-            : '해외 외화(USD) 통장',
+        accountType: '한국 원화(KRW) 통장',
         category: '업체매입대금',
         counterparty: record.supplierName,
         amount: record.totalAmount,
-        currency: record.currency,
+        currency: 'KRW',
         krwAmount: record.krwEquivalent,
         memo: `${record.productName} (${record.size}/${record.color} x${record.quantity}) 매입 정산`,
         linkedRefId: record.id,
@@ -887,7 +1147,7 @@ export default function App() {
   };
 
   const handleMarkInboundPaid = (inboundId: string) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     const target = inbounds.find((i) => i.id === inboundId);
     if (!target || target.paymentStatus === '지급완료') return;
 
@@ -901,14 +1161,11 @@ export default function App() {
       id: `ldg-inb-pay-${Date.now()}`,
       transactionDate: getTodayDateKey(),
       type: '출금',
-      accountType:
-        target.currency === 'KRW'
-          ? '한국 원화(KRW) 통장'
-          : '해외 외화(USD) 통장',
+      accountType: '한국 원화(KRW) 통장',
       category: '업체매입대금',
       counterparty: target.supplierName,
       amount: target.totalAmount,
-      currency: target.currency,
+      currency: 'KRW',
       krwAmount: target.krwEquivalent,
       memo: `${target.productName} (${target.quantity}개) 미지급 매입대금 정산 완료`,
       linkedRefId: target.id,
@@ -918,7 +1175,7 @@ export default function App() {
   };
 
   const handleDeleteInbound = (inboundId: string) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     setInbounds((prev) => prev.filter((i) => i.id !== inboundId));
     showToast('선택한 입고 내역이 삭제되었습니다.');
   };
@@ -929,7 +1186,7 @@ export default function App() {
     amount: number,
     reason: string
   ) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     const today = getTodayDateKey();
     setInventory((prev) =>
       prev.map((item) => {
@@ -951,7 +1208,7 @@ export default function App() {
   };
 
   const handleUpdateOrderStatus = (orderNumber: string, newStatus: OrderStatus) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     const target = orders.find((o) => o.orderNumber === orderNumber);
     if (!target) return;
 
@@ -983,7 +1240,7 @@ export default function App() {
     courier: string,
     trackingNumber: string
   ) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     setOrders((prev) =>
       prev.map((o) =>
         o.orderNumber === orderNumber ? { ...o, courier, trackingNumber } : o
@@ -996,7 +1253,7 @@ export default function App() {
     orderNumber: string,
     returnInfo: OrderReturnInfo
   ) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     const target = orders.find((o) => o.orderNumber === orderNumber);
     if (!target) return;
 
@@ -1016,7 +1273,7 @@ export default function App() {
         currency: 'KRW',
         krwAmount: returnInfo.refundAmount,
         memo: `주문 ${orderNumber} 반품/환불 처리 (${returnInfo.reason}${
-          returnInfo.deductRoundTripFee ? ' · 왕복배송비 25,000원 차감' : ''
+          returnInfo.deductRoundTripFee ? ' · 왕복택배비 6,000원 차감' : ''
         })`,
         linkedRefId: orderNumber,
       };
@@ -1034,7 +1291,7 @@ export default function App() {
   };
 
   const handleAddManualOrder = (order: OrderRecord) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     const trigger = shouldTriggerFulfillment(order.status);
     const finalized: OrderRecord = trigger
       ? { ...order, stockDeducted: true, paymentRecorded: true }
@@ -1049,53 +1306,45 @@ export default function App() {
   };
 
   const handleAddLedgerEntry = (entry: BankLedgerEntry) => {
-    if (!isAdmin) return;
+    if (!canManageLedger) return;
     setLedger((prev) => [entry, ...prev]);
     showToast('통장 입출금 내역이 장부에 등록되었습니다.');
   };
 
   const handleDeleteLedgerEntry = (entryId: string) => {
-    if (!isAdmin) return;
+    if (!canManageLedger) return;
     setLedger((prev) => prev.filter((l) => l.id !== entryId));
     showToast('선택한 장부 내역이 삭제되었습니다.');
   };
 
-  // 관리자 회원 관리 핸들러 (등급/통관번호/메모 수정 · 비밀번호 초기화 · 삭제)
+  // 관리자 회원 관리 핸들러 (등급/메모 수정 · 비밀번호 초기화 · 삭제)
   const handleUpdateMember = (
     memberId: string,
     updates: {
       grade: MemberGrade;
-      customsCode?: string;
       adminMemo: string;
     }
   ) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     setMembers((prev) =>
       prev.map((m) =>
         m.id === memberId
           ? {
               ...m,
               grade: updates.grade,
-              customsCode: updates.customsCode,
               adminMemo: updates.adminMemo,
             }
           : m
       )
     );
-    if (currentMember?.id === memberId) {
-      if (updates.grade === '이용정지') {
-        setCurrentMember(null);
-      } else {
-        setCurrentMember((prev) =>
-          prev ? { ...prev, customsCode: updates.customsCode } : prev
-        );
-      }
+    if (currentMember?.id === memberId && updates.grade === '이용정지') {
+      setCurrentMember(null);
     }
     showToast('회원 정보 및 등급이 저장되었습니다.');
   };
 
   const handleResetMemberPassword = async (memberId: string) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     const target = members.find((m) => m.id === memberId);
     if (!target) return;
 
@@ -1115,7 +1364,7 @@ export default function App() {
   };
 
   const handleDeleteMember = (memberId: string) => {
-    if (!isAdmin) return;
+    if (!canManageOps) return;
     const target = members.find((m) => m.id === memberId);
     setMembers((prev) => prev.filter((m) => m.id !== memberId));
     if (currentMember?.id === memberId) {
@@ -1153,7 +1402,7 @@ export default function App() {
   };
 
   const handleAnswerInquiry = (inquiryId: string, answer: string) => {
-    if (!isAdmin) return;
+    if (!canAnswerQna) return;
     const now = new Date();
     const answeredAt = `${getTodayDateKey()} ${String(now.getHours()).padStart(
       2,
@@ -1165,6 +1414,56 @@ export default function App() {
       )
     );
     showToast('상품 문의 답변이 저장되었습니다.');
+  };
+
+  // 사업자·고객센터 정보 및 직원 계정 관리 핸들러 (최고관리자 전용)
+  const handleSaveBusinessInfo = (nextInfo: BusinessInfo) => {
+    if (!isSuperAdmin) return;
+    setBusinessInfo(nextInfo);
+    persistStorage(STORAGE_BUSINESS_KEY, nextInfo);
+    showToast('하단 푸터 사업자 및 고객센터 정보가 저장되었습니다.');
+  };
+
+  const handleAddStaff = (staff: StaffAccount) => {
+    if (!isSuperAdmin) return;
+    setStaffAccounts((prev) => [staff, ...prev]);
+    showToast(`직원 계정 "${staff.name} (${staff.id})"이(가) 생성되었습니다.`);
+  };
+
+  const handleUpdateStaff = (updatedStaff: StaffAccount) => {
+    if (!isSuperAdmin) return;
+    setStaffAccounts((prev) =>
+      prev.map((s) => (s.id === updatedStaff.id ? updatedStaff : s))
+    );
+    if (adminSession?.username === updatedStaff.id) {
+      if (!updatedStaff.isActive) {
+        handleLogout();
+      } else {
+        const nextSession: AdminSession = {
+          username: updatedStaff.id,
+          name: updatedStaff.name,
+          position: updatedStaff.position,
+          role: updatedStaff.role,
+        };
+        setAdminSession(nextSession);
+        persistStorage(STORAGE_ADMIN_SESSION_KEY, nextSession);
+      }
+    }
+    showToast(`직원 "${updatedStaff.name}" 계정 정보가 업데이트되었습니다.`);
+  };
+
+  const handleDeleteStaff = (staffId: string) => {
+    if (!isSuperAdmin) return;
+    const target = staffAccounts.find((s) => s.id === staffId);
+    setStaffAccounts((prev) => prev.filter((s) => s.id !== staffId));
+    if (adminSession?.username === staffId) {
+      handleLogout();
+    }
+    showToast(
+      target
+        ? `직원 "${target.name} (${target.id})" 계정이 삭제되었습니다.`
+        : '직원 계정이 삭제되었습니다.'
+    );
   };
 
   const handleCloseNoticeModal = (hideToday: boolean) => {
@@ -1194,6 +1493,7 @@ export default function App() {
         }}
         currentMember={currentMember}
         isAdmin={isAdmin}
+        adminSession={adminSession}
         onOpenMemberAuth={() => setIsMemberAuthOpen(true)}
         onOpenAdminAuth={() => setIsAdminAuthOpen(true)}
         onOpenAdminDashboard={() => {
@@ -1206,7 +1506,7 @@ export default function App() {
         <HeroAndSlideBanners
           heroConfig={heroConfig}
           banners={banners}
-          isAdmin={isAdmin}
+          isAdmin={isSuperAdmin}
           onBrowseCollection={() =>
             gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
           }
@@ -1233,14 +1533,19 @@ export default function App() {
         />
       </main>
 
-      <Footer />
+      <Footer
+        businessInfo={businessInfo}
+        onOpenTerms={handleOpenTerms}
+        onOpenPrivacy={handleOpenPrivacy}
+        onNotifyCopy={(msg) => showToast(msg)}
+      />
 
       {/* 상품 상세 모달 */}
       <ProductDetailModal
         product={selectedProduct}
         inquiries={inquiries}
         currentMember={currentMember}
-        isAdmin={isAdmin}
+        isAdmin={canAnswerQna}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleAddToCart}
         onBuyNow={handleBuyNow}
@@ -1249,7 +1554,7 @@ export default function App() {
         onDeleteInquiry={handleDeleteInquiry}
       />
 
-      {/* 장바구니 & 해외직구 주문서 드로어 */}
+      {/* 장바구니 & 주문서 드로어 */}
       <CartCheckoutDrawer
         isOpen={isCartOpen}
         initialStep={cartInitialStep}
@@ -1260,6 +1565,8 @@ export default function App() {
         onRemoveItem={handleRemoveCartItem}
         onClearCart={handleClearCart}
         onOrderCompleted={handleOrderCompleted}
+        onOpenTerms={handleOpenTerms}
+        onOpenPrivacy={handleOpenPrivacy}
       />
 
       {/* 일반 회원 로그인 / 회원가입 모달 */}
@@ -1269,19 +1576,23 @@ export default function App() {
         onClose={() => setIsMemberAuthOpen(false)}
         onLoginSuccess={handleMemberLoginSuccess}
         onRegisterMember={handleRegisterMember}
+        onOpenTerms={handleOpenTerms}
+        onOpenPrivacy={handleOpenPrivacy}
       />
 
-      {/* 관리자 로그인 모달 */}
+      {/* 관리자 · 직원 통합 로그인 모달 */}
       <AdminAuthModal
         isOpen={isAdminAuthOpen}
+        staffAccounts={staffAccounts}
         onClose={() => setIsAdminAuthOpen(false)}
         onAdminLoginSuccess={handleAdminLoginSuccess}
       />
 
-      {/* 관리자 전용 통합 ERP 대시보드 */}
+      {/* 관리자 · 직원 권한별 통합 ERP 대시보드 */}
       <AdminDashboardModal
         isOpen={isAdminDashboardOpen}
         isAdmin={isAdmin}
+        adminSession={adminSession}
         products={products}
         orders={orders}
         visitorLogs={visitorLogs}
@@ -1291,6 +1602,15 @@ export default function App() {
         ledger={ledger}
         members={members}
         inquiries={inquiries}
+        staffAccounts={staffAccounts}
+        businessInfo={businessInfo}
+        customTermsText={customTermsText}
+        customPrivacyText={customPrivacyText}
+        onSaveLegalPolicies={handleSaveLegalPolicies}
+        onSaveBusinessInfo={handleSaveBusinessInfo}
+        onAddStaff={handleAddStaff}
+        onUpdateStaff={handleUpdateStaff}
+        onDeleteStaff={handleDeleteStaff}
         onClose={() => setIsAdminDashboardOpen(false)}
         onAddProduct={handleAddProduct}
         onUpdateProduct={handleUpdateProduct}
@@ -1323,6 +1643,15 @@ export default function App() {
         onDeleteInquiry={handleDeleteInquiry}
       />
 
+      {/* 이용약관 및 개인정보처리방침 상세 모달 */}
+      <LegalPolicyModal
+        isOpen={legalModalOpen}
+        type={legalModalType}
+        customTermsText={customTermsText}
+        customPrivacyText={customPrivacyText}
+        onClose={() => setLegalModalOpen(false)}
+      />
+
       {/* 메인 공지사항 팝업 / 공지 상세 모달 */}
       <NoticeModal
         isOpen={Boolean(activeNoticeModal)}
@@ -1337,7 +1666,7 @@ export default function App() {
         products={products}
         inquiries={inquiries}
         currentMember={currentMember}
-        isAdmin={isAdmin}
+        isAdmin={canAnswerQna}
         onClose={() => setIsQnaModalOpen(false)}
         onSelectProduct={(p) => setSelectedProduct(p)}
         onAddInquiry={handleAddInquiry}

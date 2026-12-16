@@ -13,6 +13,8 @@ interface AuthModalProps {
   onClose: () => void;
   onLoginSuccess: (member: PublicMemberSession) => void;
   onRegisterMember: (newMember: MemberAccount) => void;
+  onOpenTerms: () => void;
+  onOpenPrivacy: () => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -21,6 +23,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onLoginSuccess,
   onRegisterMember,
+  onOpenTerms,
+  onOpenPrivacy,
 }) => {
   const [tab, setTab] = useState<'login' | 'signup'>('login');
 
@@ -33,7 +37,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [signupPassword, setSignupPassword] = useState('');
   const [signupName, setSignupName] = useState('');
   const [signupPhone, setSignupPhone] = useState('');
-  const [signupCustomsCode, setSignupCustomsCode] = useState('');
+  const [signupTermsAgreed, setSignupTermsAgreed] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -91,7 +95,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         id: account.id,
         name: account.name,
         phone: account.phone,
-        customsCode: account.customsCode,
       });
       setLoginId('');
       setLoginPassword('');
@@ -108,7 +111,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const cleanId = signupId.trim();
     const cleanName = signupName.trim();
     const cleanPhone = signupPhone.trim();
-    const cleanCustoms = signupCustomsCode.trim().toUpperCase();
 
     if (cleanId.length < 3) {
       setError('아이디는 3자 이상 입력해 주세요.');
@@ -135,10 +137,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('올바른 휴대폰 번호(10~11자리)를 입력해 주세요.');
       return;
     }
-    if (cleanCustoms && !/^P\d{12}$/.test(cleanCustoms)) {
-      setError(
-        '개인통관고유부호를 입력하시는 경우 P로 시작하는 총 13자리(P + 숫자 12자리)로 입력해 주세요.'
-      );
+    if (!signupTermsAgreed) {
+      setError('이용약관 및 개인정보처리방침에 동의해 주세요.');
       return;
     }
 
@@ -152,7 +152,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         passwordHash,
         name: cleanName,
         phone: cleanPhone,
-        customsCode: cleanCustoms || undefined,
         createdAt: new Date().toLocaleString('ko-KR'),
         createdDateKey: getTodayDateKey(),
         grade: '일반',
@@ -164,14 +163,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         id: newMember.id,
         name: newMember.name,
         phone: newMember.phone,
-        customsCode: newMember.customsCode,
       });
 
       setSignupId('');
       setSignupPassword('');
       setSignupName('');
       setSignupPhone('');
-      setSignupCustomsCode('');
       onClose();
     } finally {
       setSubmitting(false);
@@ -196,7 +193,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               망고의류 회원 서비스
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              로그인 시 주문서 수령인 정보와 개인통관고유부호가 자동 입력됩니다.
+              로그인 시 주문서 수령인 정보와 연락처가 자동 입력됩니다.
             </p>
           </div>
           <button
@@ -356,21 +353,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  개인통관고유부호 (선택 입력)
+              <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2">
+                <label className="flex items-start gap-2.5 text-xs text-zinc-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={signupTermsAgreed}
+                    onChange={(e) => setSignupTermsAgreed(e.target.checked)}
+                    className="mt-0.5 accent-zinc-950 cursor-pointer"
+                  />
+                  <span className="leading-relaxed">
+                    <strong className="text-zinc-950">[필수]</strong> 이용약관 및 개인정보 수집·이용에 동의합니다.
+                  </span>
                 </label>
-                <input
-                  type="text"
-                  maxLength={13}
-                  value={signupCustomsCode}
-                  onChange={(e) => setSignupCustomsCode(e.target.value.toUpperCase())}
-                  placeholder="P123456789012"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-zinc-300 text-sm font-mono uppercase focus:outline-none focus:border-amber-500"
-                />
-                <p className="mt-1 text-[11px] text-zinc-500">
-                  등록해 두시면 해외직구 주문 시 자동으로 입력됩니다.
-                </p>
+                <div className="flex items-center gap-3 pl-5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={onOpenTerms}
+                    className="text-amber-700 hover:underline font-semibold cursor-pointer"
+                  >
+                    [이용약관 보기]
+                  </button>
+                  <span className="text-zinc-300">|</span>
+                  <button
+                    type="button"
+                    onClick={onOpenPrivacy}
+                    className="text-amber-700 hover:underline font-semibold cursor-pointer"
+                  >
+                    [개인정보처리방침 보기]
+                  </button>
+                </div>
               </div>
 
               <button

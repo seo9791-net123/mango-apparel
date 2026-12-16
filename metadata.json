@@ -1,6 +1,6 @@
 {
   "name": "망고의류 | MANGO APPAREL",
-  "description": "해외 직구 전문 프리미엄 남녀 골프웨어·데일리 의류 한국 항공특송 직배송 쇼핑몰",
+  "description": "골프웨어부터 데일리 캐주얼까지 합리적인 가격의 국내 의류 도·소매 전문 스토어",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

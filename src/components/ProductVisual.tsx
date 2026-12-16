@@ -151,7 +151,7 @@ export const ProductVisual: React.FC<ProductVisualProps> = ({
   }
 
   return (
-    <div className={`w-full h-full overflow-hidden ${className}`}>
+    <div className={`w-full h-full overflow-hidden bg-white ${className}`}>
       <img
         src={imageUrl}
         alt={alt}

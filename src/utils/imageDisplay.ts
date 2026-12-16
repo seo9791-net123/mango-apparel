@@ -54,7 +54,7 @@ export function normalizeImageDisplaySettings(
   return {
     scale: clampNumber(
       settings?.scale,
-      100,
+      50,
       200,
       DEFAULT_IMAGE_DISPLAY_SETTINGS.scale
     ),

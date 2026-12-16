@@ -18,6 +18,7 @@ import {
 interface OrderLogisticsTabProps {
   products: Product[];
   orders: OrderRecord[];
+  isReadOnly?: boolean;
   onUpdateOrderStatus: (orderNumber: string, newStatus: OrderStatus) => void;
   onSaveTracking: (
     orderNumber: string,
@@ -31,7 +32,7 @@ interface OrderLogisticsTabProps {
 const ALL_STATUSES: OrderStatus[] = [
   '입금대기',
   '결제완료(출고준비)',
-  '해외직구 출고(항공특송)',
+  '상품출고(국내택배)',
   '배송완료',
   '반품요청',
   '반품/환불완료',
@@ -40,16 +41,17 @@ const ALL_STATUSES: OrderStatus[] = [
 const COURIER_OPTIONS = [
   'CJ대한통운',
   '한진택배',
-  '우체국EMS',
   '롯데택배',
-  'DHL항공특송',
+  '우체국택배',
+  '로젠택배',
 ];
 
-const ROUND_TRIP_SHIPPING_FEE = 25000;
+const ROUND_TRIP_SHIPPING_FEE = 6000;
 
 export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
   products,
   orders,
+  isReadOnly = false,
   onUpdateOrderStatus,
   onSaveTracking,
   onProcessReturn,
@@ -75,7 +77,6 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
   const [manualName, setManualName] = useState('');
   const [manualPhone, setManualPhone] = useState('');
   const [manualAddress, setManualAddress] = useState('');
-  const [manualCustoms, setManualCustoms] = useState('');
   const [manualProductId, setManualProductId] = useState(products[0]?.id || '');
   const [manualSize, setManualSize] = useState(products[0]?.sizes[0] || '100');
   const [manualColor, setManualColor] = useState(
@@ -94,7 +95,6 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
         q &&
         !o.orderNumber.toLowerCase().includes(q) &&
         !o.recipientName.toLowerCase().includes(q) &&
-        !o.customsCode.toLowerCase().includes(q) &&
         !o.trackingNumber.toLowerCase().includes(q)
       ) {
         return false;
@@ -202,15 +202,9 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
       return;
     }
 
-    const cleanP = manualCustoms.trim().toUpperCase();
-    if (!/^P\d{12}$/.test(cleanP)) {
-      setManualError('개인통관고유부호는 P로 시작하는 13자리(P + 숫자 12자리)여야 합니다.');
-      return;
-    }
-
     const qty = Math.max(1, Number(manualQty) || 1);
     const subtotal = product.price * qty;
-    const shippingFee = subtotal >= 150000 ? 0 : 9000;
+    const shippingFee = subtotal >= 100000 ? 0 : 3000;
     const totalAmount = subtotal + shippingFee;
 
     const now = new Date();
@@ -227,7 +221,6 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
       recipientName: manualName.trim(),
       phone: manualPhone.trim(),
       address: manualAddress.trim(),
-      customsCode: cleanP,
       memo: '관리자 수기 주문 등록',
       paymentMethod: 'bank_transfer',
       depositorName: manualName.trim(),
@@ -248,7 +241,6 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
       subtotal,
       shippingFee,
       totalAmount,
-      exceedsCustomsLimit: subtotal > 200000,
       status: manualStatus,
       courier: 'CJ대한통운',
       trackingNumber: '',
@@ -261,13 +253,18 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
     setManualName('');
     setManualPhone('');
     setManualAddress('');
-    setManualCustoms('');
     setManualQty('1');
     setIsManualModalOpen(false);
   };
 
   return (
     <div className="space-y-5">
+      {isReadOnly && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-medium">
+          세무·회계 권한(ACCOUNTING)으로 접속 중입니다. 매출 및 반품/환불 내역을 열람할 수 있으며, 배송 상태 변경 및 송장 등록은 최고관리자 또는 영업·물류 담당자가 처리합니다.
+        </div>
+      )}
+
       {/* 상단 필터 & 수기 주문 버튼 */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1 p-1 bg-zinc-100 rounded-lg">
@@ -292,20 +289,22 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="주문번호, 고객명, P번호, 송장 검색"
+            placeholder="주문번호, 고객명, 송장번호 검색"
             className="px-3 py-2 rounded-lg border border-zinc-300 text-xs w-56 focus:outline-none focus:border-amber-500"
           />
-          <button
-            type="button"
-            onClick={() => {
-              setManualError(null);
-              setIsManualModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 cursor-pointer shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5 text-amber-400" />
-            <span>수기 주문 등록</span>
-          </button>
+          {!isReadOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                setManualError(null);
+                setIsManualModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5 text-amber-400" />
+              <span>수기 주문 등록</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -316,7 +315,7 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
             <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-600">
               <tr>
                 <th className="py-3 px-3 font-semibold">주문번호 / 일시</th>
-                <th className="py-3 px-3 font-semibold">고객 / P번호 / 배송지</th>
+                <th className="py-3 px-3 font-semibold">고객 / 배송지</th>
                 <th className="py-3 px-3 font-semibold">주문 상품 · 옵션</th>
                 <th className="py-3 px-3 font-semibold text-right">결제금액</th>
                 <th className="py-3 px-3 font-semibold">진행 상태</th>
@@ -356,9 +355,6 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
                           <span className="font-normal text-zinc-500 tabular-nums">
                             ({order.phone})
                           </span>
-                        </p>
-                        <p className="font-mono text-[11px] text-amber-800 mt-0.5">
-                          {order.customsCode}
                         </p>
                         <p className="text-[11px] text-zinc-500 truncate mt-0.5">
                           {order.address}
@@ -400,13 +396,13 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
                               e.target.value as OrderStatus
                             )
                           }
-                          disabled={order.status === '반품/환불완료'}
-                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold focus:outline-none focus:border-amber-500 cursor-pointer disabled:opacity-70 ${
+                          disabled={isReadOnly || order.status === '반품/환불완료'}
+                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold focus:outline-none focus:border-amber-500 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed ${
                             order.status === '입금대기'
                               ? 'bg-zinc-50 border-zinc-300 text-zinc-700'
                               : order.status === '결제완료(출고준비)'
                                 ? 'bg-amber-50 border-amber-300 text-amber-900'
-                                : order.status === '해외직구 출고(항공특송)'
+                                : order.status === '상품출고(국내택배)'
                                   ? 'bg-blue-50 border-blue-200 text-blue-800'
                                   : order.status === '배송완료'
                                     ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -422,55 +418,63 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
                       </td>
 
                       <td className="py-3 px-3">
-                        <div className="flex items-center gap-1.5">
-                          <select
-                            value={draft.courier}
-                            onChange={(e) =>
-                              updateDraft(
-                                order.orderNumber,
-                                { courier: e.target.value },
-                                order
-                              )
-                            }
-                            className="px-2 py-1.5 rounded border border-zinc-300 bg-white text-[11px]"
-                          >
-                            {COURIER_OPTIONS.map((c) => (
-                              <option key={c} value={c}>
-                                {c}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="text"
-                            value={draft.trackingNumber}
-                            onChange={(e) =>
-                              updateDraft(
-                                order.orderNumber,
-                                { trackingNumber: e.target.value },
-                                order
-                              )
-                            }
-                            placeholder="운송장 번호"
-                            className="w-28 px-2 py-1.5 rounded border border-zinc-300 font-mono text-[11px] focus:outline-none focus:border-amber-500"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleSaveRowTracking(order)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-zinc-950 text-white text-[11px] font-semibold hover:bg-zinc-800 cursor-pointer"
-                          >
-                            {draft.saved ? (
-                              <>
-                                <Check className="w-3 h-3 text-amber-400" />
-                                <span>저장</span>
-                              </>
-                            ) : (
-                              <>
-                                <Save className="w-3 h-3" />
-                                <span>저장</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
+                        {isReadOnly ? (
+                          <span className="text-[11px] font-mono text-zinc-600">
+                            {order.trackingNumber
+                              ? `${order.courier} ${order.trackingNumber}`
+                              : '미등록'}
+                          </span>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              value={draft.courier}
+                              onChange={(e) =>
+                                updateDraft(
+                                  order.orderNumber,
+                                  { courier: e.target.value },
+                                  order
+                                )
+                              }
+                              className="px-2 py-1.5 rounded border border-zinc-300 bg-white text-[11px]"
+                            >
+                              {COURIER_OPTIONS.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="text"
+                              value={draft.trackingNumber}
+                              onChange={(e) =>
+                                updateDraft(
+                                  order.orderNumber,
+                                  { trackingNumber: e.target.value },
+                                  order
+                                )
+                              }
+                              placeholder="운송장 번호"
+                              className="w-28 px-2 py-1.5 rounded border border-zinc-300 font-mono text-[11px] focus:outline-none focus:border-amber-500"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveRowTracking(order)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-zinc-950 text-white text-[11px] font-semibold hover:bg-zinc-800 cursor-pointer"
+                            >
+                              {draft.saved ? (
+                                <>
+                                  <Check className="w-3 h-3 text-amber-400" />
+                                  <span>저장</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Save className="w-3 h-3" />
+                                  <span>저장</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        )}
                       </td>
 
                       <td className="py-3 px-3 text-right">
@@ -484,6 +488,8 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
                               {order.returnInfo.restoreStock ? '재고복구' : '폐기'}
                             </p>
                           </div>
+                        ) : isReadOnly ? (
+                          <span className="text-[11px] text-zinc-400">정상매출</span>
                         ) : (
                           <button
                             type="button"
@@ -520,7 +526,7 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
             <div className="px-5 py-3.5 bg-zinc-950 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Truck className="w-4 h-4 text-amber-400" />
-                <h4 className="text-sm font-bold">해외직구 반품 · 교환 처리</h4>
+                <h4 className="text-sm font-bold">반품 · 교환 처리</h4>
               </div>
               <button
                 type="button"
@@ -574,7 +580,7 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
                     className="w-4 h-4 accent-zinc-950 rounded cursor-pointer"
                   />
                   <span>
-                    해외 왕복 항공배송비 차감 ({ROUND_TRIP_SHIPPING_FEE.toLocaleString('ko-KR')}원)
+                    국내 왕복 택배비 차감 ({ROUND_TRIP_SHIPPING_FEE.toLocaleString('ko-KR')}원)
                   </span>
                 </label>
 
@@ -701,7 +707,7 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    한국 배송지 주소 *
+                    배송지 주소 *
                   </label>
                   <input
                     type="text"
@@ -712,21 +718,7 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
                     className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-xs"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    개인통관고유부호 (P번호) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={13}
-                    value={manualCustoms}
-                    onChange={(e) => setManualCustoms(e.target.value.toUpperCase())}
-                    placeholder="P123456789012"
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-xs font-mono uppercase"
-                  />
-                </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
                     초기 진행 상태
                   </label>
@@ -739,7 +731,7 @@ export const OrderLogisticsTab: React.FC<OrderLogisticsTabProps> = ({
                   >
                     <option value="입금대기">입금대기</option>
                     <option value="결제완료(출고준비)">결제완료(출고준비)</option>
-                    <option value="해외직구 출고(항공특송)">해외직구 출고(항공특송)</option>
+                    <option value="상품출고(국내택배)">상품출고(국내택배)</option>
                   </select>
                 </div>
 

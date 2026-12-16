@@ -4,7 +4,6 @@ import {
   Minus,
   Plus,
   Trash2,
-  AlertTriangle,
   CheckCircle2,
   ArrowLeft,
   CreditCard,
@@ -20,9 +19,8 @@ import {
 } from '../types/store';
 import { ProductVisual } from './ProductVisual';
 
-const FREE_SHIPPING_THRESHOLD = 150000;
-const OVERSEAS_SHIPPING_FEE = 9000;
-const CUSTOMS_LIMIT_KRW = 200000;
+const FREE_SHIPPING_THRESHOLD = 100000;
+const DOMESTIC_SHIPPING_FEE = 3000;
 
 interface CartCheckoutDrawerProps {
   isOpen: boolean;
@@ -34,6 +32,8 @@ interface CartCheckoutDrawerProps {
   onRemoveItem: (key: string) => void;
   onClearCart: () => void;
   onOrderCompleted: (order: OrderRecord) => void;
+  onOpenTerms: () => void;
+  onOpenPrivacy: () => void;
 }
 
 export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
@@ -46,6 +46,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
   onRemoveItem,
   onClearCart,
   onOrderCompleted,
+  onOpenTerms,
+  onOpenPrivacy,
 }) => {
   const [step, setStep] = useState<'cart' | 'checkout' | 'complete'>(initialStep);
 
@@ -53,11 +55,11 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
   const [recipientName, setRecipientName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
-  const [customsCode, setCustomsCode] = useState('');
   const [memo, setMemo] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bank_transfer');
   const [depositorName, setDepositorName] = useState('');
   const [easyPayProvider, setEasyPayProvider] = useState<EasyPayProvider>('카카오페이');
+  const [checkoutTermsAgreed, setCheckoutTermsAgreed] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<OrderRecord | null>(null);
 
@@ -69,7 +71,6 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
       if (currentMember) {
         setRecipientName((prev) => prev || currentMember.name);
         setPhone((prev) => prev || currentMember.phone);
-        setCustomsCode((prev) => prev || currentMember.customsCode || '');
       }
     }
   }, [isOpen, initialStep, currentMember]);
@@ -87,12 +88,9 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const shippingFee =
-    items.length === 0 || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : OVERSEAS_SHIPPING_FEE;
+    items.length === 0 || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : DOMESTIC_SHIPPING_FEE;
   const totalAmount = subtotal + shippingFee;
-  const exceedsCustomsLimit = subtotal > CUSTOMS_LIMIT_KRW;
   const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-
-  const isCustomsCodeValid = /^P\d{12}$/.test(customsCode.trim().toUpperCase());
 
   const handleCheckoutSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,20 +108,17 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
     }
 
     if (!address.trim() || address.trim().length < 6) {
-      setFormError('한국 도로명 주소와 상세 주소를 정확히 입력해 주세요.');
-      return;
-    }
-
-    const normalizedCustomsCode = customsCode.trim().toUpperCase();
-    if (!/^P\d{12}$/.test(normalizedCustomsCode)) {
-      setFormError(
-        '개인통관고유부호는 영문 대문자 P로 시작하는 총 13자리(P + 숫자 12자리)여야 합니다.'
-      );
+      setFormError('배송받으실 도로명 주소와 상세 주소를 정확히 입력해 주세요.');
       return;
     }
 
     if (paymentMethod === 'bank_transfer' && !depositorName.trim()) {
       setFormError('무통장입금 확인을 위해 입금자명을 입력해 주세요.');
+      return;
+    }
+
+    if (!checkoutTermsAgreed) {
+      setFormError('쇼핑몰 이용약관 및 개인정보 수집·이용에 동의해 주세요.');
       return;
     }
 
@@ -140,7 +135,6 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
       recipientName: recipientName.trim(),
       phone: phone.trim(),
       address: address.trim(),
-      customsCode: normalizedCustomsCode,
       memo: memo.trim(),
       paymentMethod,
       depositorName: paymentMethod === 'bank_transfer' ? depositorName.trim() : undefined,
@@ -149,7 +143,6 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
       subtotal,
       shippingFee,
       totalAmount,
-      exceedsCustomsLimit,
       status: paymentMethod === 'easy_pay' ? '결제완료(출고준비)' : '입금대기',
       courier: 'CJ대한통운',
       trackingNumber: '',
@@ -169,7 +162,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="장바구니 및 해외직구 주문서"
+      aria-label="장바구니 및 주문서"
     >
       <div
         className="w-full max-w-lg bg-white h-full shadow-2xl flex flex-col border-l border-zinc-200"
@@ -190,7 +183,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
             )}
             <h2 className="text-base font-bold text-zinc-950">
               {step === 'cart' && `장바구니 (${items.reduce((s, i) => s + i.quantity, 0)})`}
-              {step === 'checkout' && '해외직구 주문서 작성'}
+              {step === 'checkout' && '주문서 작성'}
               {step === 'complete' && '주문 접수 완료'}
             </h2>
           </div>
@@ -207,18 +200,6 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
 
         {/* 본문 영역 */}
         <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-5">
-          {/* 관부가세 자동 알림 (20만원 초과 시 자동 노출) */}
-          {step !== 'complete' && exceedsCustomsLimit && (
-            <div className="mb-5 p-4 rounded-xl bg-amber-50 border border-amber-300 flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-              <div className="text-xs sm:text-sm text-amber-950 leading-relaxed">
-                <p className="font-bold">관부가세 발생 가능 안내</p>
-                <p className="mt-0.5 text-amber-900">
-                  해외직구 목록통관 한도($150) 초과로 한국 세관 통관 시 관부가세가 발생할 수 있습니다.
-                </p>
-              </div>
-            </div>
-          )}
 
           {/* STEP 1: 장바구니 */}
           {step === 'cart' && (
@@ -232,7 +213,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     장바구니에 담긴 상품이 없습니다.
                   </p>
                   <p className="mt-1 text-xs text-zinc-500">
-                    해외 직구 골프웨어와 데일리 의류를 담아보세요.
+                    국내 도·소매 골프웨어와 데일리 의류를 담아보세요.
                   </p>
                   <button
                     type="button"
@@ -248,14 +229,14 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   <div className="p-3.5 rounded-lg bg-zinc-50 border border-zinc-200 text-xs text-zinc-700">
                     {remainingForFreeShipping === 0 ? (
                       <span className="font-semibold text-zinc-950">
-                        15만 원 이상 무료 항공특송 배송 혜택이 적용되었습니다.
+                        10만 원 이상 국내 무료배송 혜택이 적용되었습니다.
                       </span>
                     ) : (
                       <span className="tabular-nums">
                         <strong className="text-amber-700">
                           {remainingForFreeShipping.toLocaleString('ko-KR')}원
                         </strong>{' '}
-                        더 담으시면 해외 항공특송 배송비(9,000원)가 무료입니다.
+                        더 담으시면 국내 택배 배송비(3,000원)가 무료입니다.
                       </span>
                     )}
                   </div>
@@ -329,7 +310,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
             </>
           )}
 
-          {/* STEP 2: 해외직구 주문서 폼 */}
+          {/* STEP 2: 주문서 폼 */}
           {step === 'checkout' && (
             <form id="mango-checkout-form" onSubmit={handleCheckoutSubmit} className="space-y-5">
               {formError && (
@@ -340,7 +321,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
 
               <div>
                 <h3 className="text-sm font-bold text-zinc-950 mb-3">
-                  수령인 및 한국 통관 정보
+                  수령인 및 배송지 정보
                 </h3>
                 <div className="space-y-3.5">
                   <div>
@@ -373,7 +354,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
 
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                      한국 도로명 주소 (상세주소 포함) *
+                      배송지 도로명 주소 (상세주소 포함) *
                     </label>
                     <input
                       type="text"
@@ -383,41 +364,6 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                       placeholder="서울특별시 강남구 테헤란로 123, 101동 1004호"
                       className="w-full px-3.5 py-2.5 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:border-amber-500"
                     />
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold text-zinc-700">
-                        개인통관고유부호 (P로 시작 13자리) *
-                      </label>
-                      {customsCode.length > 0 && (
-                        <span
-                          className={`text-[11px] font-medium ${
-                            isCustomsCodeValid ? 'text-emerald-700' : 'text-red-600'
-                          }`}
-                        >
-                          {isCustomsCodeValid
-                            ? '올바른 형식입니다'
-                            : 'P + 숫자 12자리를 입력해 주세요'}
-                        </span>
-                      )}
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      maxLength={13}
-                      value={customsCode}
-                      onChange={(e) => setCustomsCode(e.target.value.toUpperCase())}
-                      placeholder="P123456789012"
-                      className={`w-full px-3.5 py-2.5 rounded-lg border text-sm font-mono uppercase focus:outline-none ${
-                        customsCode.length > 0 && !isCustomsCodeValid
-                          ? 'border-red-400 focus:border-red-500'
-                          : 'border-zinc-300 focus:border-amber-500'
-                      }`}
-                    />
-                    <p className="mt-1 text-[11px] text-zinc-500">
-                      수령인 성함 및 휴대폰 번호와 일치하는 관세청 개인통관고유부호를 입력해 주세요.
-                    </p>
                   </div>
 
                   <div>
@@ -515,6 +461,38 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   </div>
                 )}
               </div>
+
+              <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2">
+                <label className="flex items-start gap-2.5 text-xs text-zinc-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={checkoutTermsAgreed}
+                    onChange={(e) => setCheckoutTermsAgreed(e.target.checked)}
+                    className="mt-0.5 accent-zinc-950 cursor-pointer"
+                  />
+                  <span className="leading-relaxed">
+                    <strong className="text-zinc-950">[필수]</strong> 쇼핑몰 이용약관 및 개인정보 수집·이용(택배사 배송 제공)에 동의합니다.
+                  </span>
+                </label>
+                <div className="flex items-center gap-3 pl-5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={onOpenTerms}
+                    className="text-amber-700 hover:underline font-semibold cursor-pointer"
+                  >
+                    [이용약관 보기]
+                  </button>
+                  <span className="text-zinc-300">|</span>
+                  <button
+                    type="button"
+                    onClick={onOpenPrivacy}
+                    className="text-amber-700 hover:underline font-semibold cursor-pointer"
+                  >
+                    [개인정보처리방침 보기]
+                  </button>
+                </div>
+              </div>
             </form>
           )}
 
@@ -529,7 +507,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   주문이 정상적으로 접수되었습니다
                 </h3>
                 <p className="mt-1 text-xs text-zinc-500">
-                  해외 직구 물류센터에서 검수 후 항공특송으로 3~5일 내 발송됩니다.
+                  국내 물류센터에서 꼼꼼한 검수 후 국내 택배로 빠르게 발송됩니다.
                 </p>
                 <div className="mt-4 inline-block px-4 py-2 rounded-lg bg-zinc-100 border border-zinc-200">
                   <span className="text-xs text-zinc-500 mr-2">주문번호</span>
@@ -544,12 +522,6 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   <span className="text-zinc-500">수령인</span>
                   <span className="font-semibold text-zinc-900">
                     {completedOrder.recipientName} ({completedOrder.phone})
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">개인통관고유부호</span>
-                  <span className="font-mono font-semibold text-zinc-900">
-                    {completedOrder.customsCode}
                   </span>
                 </div>
                 <div className="flex justify-between gap-4">
@@ -611,7 +583,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                 <span>{subtotal.toLocaleString('ko-KR')}원</span>
               </div>
               <div className="flex justify-between text-zinc-600">
-                <span>해외 항공특송 배송비 (15만 원 이상 무료)</span>
+                <span>국내 택배 배송비 (10만 원 이상 무료)</span>
                 <span>
                   {shippingFee === 0
                     ? '무료배송'
@@ -632,7 +604,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                 onClick={() => setStep('checkout')}
                 className="w-full py-3.5 rounded-lg bg-amber-500 text-zinc-950 text-sm font-bold hover:bg-amber-400 transition-colors cursor-pointer"
               >
-                해외직구 주문하기 ({totalAmount.toLocaleString('ko-KR')}원)
+                주문서 작성하기 ({totalAmount.toLocaleString('ko-KR')}원)
               </button>
             ) : (
               <button

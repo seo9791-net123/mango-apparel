@@ -25,10 +25,10 @@ export const NoticeSection: React.FC<NoticeSectionProps> = ({
       aria-label="망고의류 공지사항"
       className="border-b border-zinc-200 bg-[#FAF8F5]"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-5">
         <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden">
           {/* 상단 공지사항 헤더 바 */}
-          <div className="px-5 py-3.5 border-b border-zinc-200 flex items-center justify-between gap-4 bg-white">
+          <div className="px-3 py-2.5 sm:px-5 sm:py-3.5 border-b border-zinc-200 flex items-center justify-between gap-4 bg-white">
             <div className="flex items-center gap-3 min-w-0">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-zinc-950 text-white text-[11px] font-bold tracking-wide shrink-0">
                 <Megaphone className="w-3 h-3 text-amber-400" />

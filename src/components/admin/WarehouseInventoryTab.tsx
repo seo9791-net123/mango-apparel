@@ -346,7 +346,7 @@ export const WarehouseInventoryTab: React.FC<WarehouseInventoryTabProps> = ({
                   onChange={(e) => setAdjustReason(e.target.value)}
                   placeholder={
                     adjustMode === 'set'
-                      ? '예: 해외 물류 창고 12월 정기 실사 반영'
+                      ? '예: 국내 물류 창고 12월 정기 실사 반영'
                       : '예: 봉제 불량 1개 폐기 처리'
                   }
                   className="w-full px-3.5 py-2.5 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:border-amber-500"

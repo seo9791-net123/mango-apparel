@@ -85,7 +85,13 @@ export const NoticeModal: React.FC<NoticeModalProps> = ({
               <input
                 type="checkbox"
                 checked={hideToday}
-                onChange={(e) => setHideToday(e.target.checked)}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setHideToday(checked);
+                  if (checked) {
+                    onClose(true);
+                  }
+                }}
                 className="w-4 h-4 rounded border-zinc-300 accent-zinc-950 cursor-pointer"
               />
               <span>오늘 하루 보지 않기</span>

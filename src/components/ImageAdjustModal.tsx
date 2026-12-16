@@ -181,7 +181,7 @@ export const ImageAdjustModal: React.FC<ImageAdjustModalProps> = ({
             <input
               id="img-zoom-range"
               type="range"
-              min={100}
+              min={50}
               max={200}
               step={1}
               value={draft.scale}
@@ -191,8 +191,8 @@ export const ImageAdjustModal: React.FC<ImageAdjustModalProps> = ({
               className="w-full accent-zinc-950 cursor-pointer"
             />
             <div className="flex justify-between text-[11px] text-zinc-400 tabular-nums">
+              <span>50% (최대 축소)</span>
               <span>100% (기본)</span>
-              <span>150%</span>
               <span>200% (최대 확대)</span>
             </div>
           </div>

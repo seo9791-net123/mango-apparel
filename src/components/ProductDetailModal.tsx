@@ -3,7 +3,7 @@ import {
   X,
   Minus,
   Plus,
-  Plane,
+  Truck,
   ShieldCheck,
   MessageSquarePlus,
   Lock,
@@ -54,7 +54,7 @@ type DetailTabId = 'story' | 'spec' | 'qna';
 const INQUIRY_CATEGORIES: InquiryCategory[] = [
   '사이즈/핏 문의',
   '재고/입고 문의',
-  '배송/통관 문의',
+  '배송/도매 문의',
   '기타',
 ];
 
@@ -381,35 +381,55 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-3 sm:p-5 overscroll-contain"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-0 md:p-6 overscroll-contain"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={`${product.name} 상세 정보`}
     >
       <div
-        className="relative w-full max-w-6xl xl:max-w-[1200px] bg-white rounded-2xl shadow-2xl border border-zinc-200 max-h-[90vh] lg:h-[90vh] flex flex-col overflow-y-auto overscroll-contain lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,1.58fr)_minmax(360px,1fr)]"
+        className="relative w-full max-w-full md:max-w-6xl xl:max-w-[1200px] bg-white rounded-none md:rounded-2xl shadow-2xl border-0 md:border border-zinc-200 h-[100vh] md:h-[90vh] flex flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1.58fr)_minmax(360px,1fr)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* 닫기 버튼 */}
+        {/* 모바일 전용 상단 고정 헤더 바 (데스크톱에서는 숨김) */}
+        <div className="md:hidden px-4 py-3 bg-zinc-950 text-white flex items-center justify-between gap-3 shrink-0 z-30">
+          <div className="min-w-0">
+            <p className="text-[10px] text-amber-400 font-medium truncate">
+              {product.category}
+            </p>
+            <p className="text-xs font-bold truncate">{product.name}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="상세 모달 닫기"
+            className="w-8 h-8 rounded-full bg-zinc-800 text-white flex items-center justify-center hover:bg-zinc-700 cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* 닫기 버튼 (데스크톱 전용) */}
         <button
           type="button"
           onClick={onClose}
           aria-label="상세 모달 닫기"
-          className="fixed sm:absolute top-5 right-5 lg:top-4 lg:right-4 z-30 w-9 h-9 rounded-full bg-white/95 border border-zinc-200 shadow-sm flex items-center justify-center text-zinc-700 hover:text-zinc-950 hover:bg-white transition-colors cursor-pointer"
+          className="hidden md:flex absolute top-4 right-4 z-30 w-9 h-9 rounded-full bg-white/95 border border-zinc-200 shadow-sm items-center justify-center text-zinc-700 hover:text-zinc-950 hover:bg-white transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
 
-        {/* 좌측 상세 콘텐츠 영역 (데스크톱 약 61% · 독립 스크롤) */}
-        <div
-          ref={leftScrollRef}
-          onScroll={handleLeftPaneScroll}
-          className="contents lg:block lg:col-start-1 lg:row-start-1 lg:h-full lg:overflow-y-auto lg:overscroll-contain bg-white"
-        >
+        {/* 모바일에서는 단일 세로 스크롤 컨테이너, 데스크톱(lg)에서는 2단 그리드 컨테이너 */}
+        <div className="flex-1 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] lg:contents">
+          {/* 좌측 상세 콘텐츠 영역 */}
+          <div
+            ref={leftScrollRef}
+            onScroll={handleLeftPaneScroll}
+            className="bg-white lg:col-start-1 lg:row-start-1 lg:h-full lg:overflow-y-auto lg:overscroll-contain"
+          >
           {/* 1) 메인 갤러리 & 멀티 썸네일 전환 */}
-          <div className="order-1 p-5 sm:p-7 pb-5 bg-[#FAF8F5]/60 border-b border-zinc-100">
-            <div className="relative aspect-[4/3] sm:aspect-[16/11] w-full rounded-xl overflow-hidden bg-zinc-100 border border-zinc-200/80">
+          <div className="order-1 px-0 md:p-7 pb-4 bg-[#FAF8F5]/60 border-b border-zinc-100">
+            <div className="relative aspect-[4/3] sm:aspect-[16/11] w-full rounded-none md:rounded-xl overflow-hidden bg-zinc-100 border-0 md:border border-zinc-200/80">
               <ProductVisual
                 imageUrl={currentHeroImage}
                 imageSettings={getImageSettingsForUrl(currentHeroImage)}
@@ -450,7 +470,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
 
             {galleryImages.length > 1 && (
-              <div className="mt-3 grid grid-cols-4 sm:grid-cols-5 gap-2.5">
+              <div className="mt-3 px-3 md:px-0 grid grid-cols-4 sm:grid-cols-5 gap-2.5">
                 {galleryImages.map((imgUrl, idx) => {
                   const isActive = activeImageIndex === idx;
                   return (
@@ -483,7 +503,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           <div className="order-3">
             <nav
               aria-label="상품 상세 정보 섹션"
-              className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-zinc-200 px-5 sm:px-8 flex items-center gap-6 overflow-x-auto"
+              className="sticky top-0 md:top-0 z-20 bg-white/95 backdrop-blur-md border-b border-zinc-200 px-3 sm:px-6 md:px-8 flex items-center gap-4 sm:gap-6 overflow-x-auto"
             >
               <button
                 type="button"
@@ -1152,7 +1172,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <div className="flex items-center gap-2 text-xs text-zinc-500 pr-10">
                 <span className="font-semibold text-zinc-700">{product.category}</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-amber-700 font-medium">해외 직구</span>
+                <span className="text-amber-700 font-medium">도·소매</span>
               </div>
 
               <h2 className="mt-2 text-xl sm:text-2xl font-bold text-zinc-950 leading-snug pr-8">
@@ -1258,17 +1278,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
             </div>
 
-            {/* 배송/통관 안내 박스 */}
+            {/* 배송 및 도·소매 안내 박스 */}
             <div className="p-3.5 rounded-lg bg-zinc-50 border border-zinc-200/80 space-y-1.5 text-xs text-zinc-600">
               <div className="flex items-center gap-2">
-                <Plane className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <Truck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 <span>
-                  {product.originNote || '해외 직구 물류센터 직발송 · 항공특송 3~5일 직배송'}
+                  {product.originNote ||
+                    '국내 물류센터 직발송 · 평일 오후 3시 이전 주문 시 당일 출고'}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-3.5 h-3.5 text-zinc-700 shrink-0" />
-                <span>15만 원 이상 무료배송 · $150(20만 원) 이하 목록통관 면세</span>
+                <span>10만 원 이상 무료배송 · 도·소매 대량 주문 별도 상담</span>
               </div>
             </div>
           </div>
@@ -1299,6 +1320,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           </div>
         </aside>
+        </div>
       </div>
     </div>
   );

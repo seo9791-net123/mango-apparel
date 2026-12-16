@@ -25,7 +25,7 @@ interface BankLedgerTabProps {
 const LEDGER_CATEGORIES: LedgerCategory[] = [
   '상품판매매출',
   '업체매입대금',
-  '항공특송배송비',
+  '국내택배배송비',
   '환불출금',
   '운영경비',
   '기타',
@@ -56,8 +56,8 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
 
   const summary = useMemo(() => {
     let totalKrwBalance = 0;
-    let krwBankBalance = 0;
-    let usdBankBalance = 0;
+    let mainBankBalance = 0;
+    let wholesaleBankBalance = 0;
     let monthIncomeKrw = 0;
     let monthExpenseKrw = 0;
 
@@ -66,9 +66,9 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
       totalKrwBalance += sign * item.krwAmount;
 
       if (item.accountType === '한국 원화(KRW) 통장') {
-        krwBankBalance += sign * item.amount;
+        mainBankBalance += sign * item.krwAmount;
       } else {
-        usdBankBalance += sign * item.amount;
+        wholesaleBankBalance += sign * item.krwAmount;
       }
 
       if (item.transactionDate.startsWith(currentMonth)) {
@@ -82,8 +82,8 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
 
     return {
       totalKrwBalance,
-      krwBankBalance,
-      usdBankBalance,
+      mainBankBalance,
+      wholesaleBankBalance,
       monthIncomeKrw,
       monthExpenseKrw,
       netProfitKrw: monthIncomeKrw - monthExpenseKrw,
@@ -117,7 +117,6 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
       return;
     }
 
-    const currency = accountType === '한국 원화(KRW) 통장' ? 'KRW' : 'USD';
     const entry: BankLedgerEntry = {
       id: `ldg-${Date.now()}`,
       transactionDate: transactionDate || todayKey,
@@ -126,8 +125,8 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
       category,
       counterparty: counterparty.trim(),
       amount: parsedAmount,
-      currency,
-      krwAmount: toKrwEquivalent(parsedAmount, currency),
+      currency: 'KRW',
+      krwAmount: toKrwEquivalent(parsedAmount),
       memo: memo.trim(),
     };
 
@@ -143,15 +142,15 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-xl border border-zinc-200 bg-zinc-950 text-white">
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>총 통장 잔액 (KRW 환산)</span>
+            <span>총 통장 잔액 (KRW)</span>
             <Landmark className="w-4 h-4 text-amber-400" />
           </div>
           <p className="mt-2.5 text-2xl font-bold tabular-nums">
             {summary.totalKrwBalance.toLocaleString('ko-KR')}원
           </p>
           <p className="mt-1.5 text-[11px] text-zinc-400 tabular-nums">
-            KRW {summary.krwBankBalance.toLocaleString('ko-KR')}원 · USD $
-            {summary.usdBankBalance.toLocaleString('ko-KR')}
+            운영 {summary.mainBankBalance.toLocaleString('ko-KR')}원 · 도매{' '}
+            {summary.wholesaleBankBalance.toLocaleString('ko-KR')}원
           </p>
         </div>
 
@@ -177,7 +176,7 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
             -{summary.monthExpenseKrw.toLocaleString('ko-KR')}원
           </p>
           <p className="mt-1 text-[11px] text-zinc-500">
-            매입대금·항공특송·환불 포함
+            매입대금·국내택배·환불 포함
           </p>
         </div>
 
@@ -268,7 +267,7 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
               className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs focus:outline-none focus:border-amber-500"
             >
               <option value="한국 원화(KRW) 통장">한국 원화(KRW) 통장</option>
-              <option value="해외 외화(USD) 통장">해외 외화(USD) 통장</option>
+              <option value="도매 정산(KRW) 통장">도매 정산(KRW) 통장</option>
             </select>
           </div>
 
@@ -298,14 +297,14 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
               required
               value={counterparty}
               onChange={(e) => setCounterparty(e.target.value)}
-              placeholder="예: 글로벌 항공특송 물류"
+              placeholder="예: CJ대한통운 기업물류"
               className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs focus:outline-none focus:border-amber-500"
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-zinc-700 mb-1">
-              금액 ({accountType === '한국 원화(KRW) 통장' ? 'KRW 원' : 'USD 달러'}) *
+              금액 (KRW 원) *
             </label>
             <input
               type="number"
@@ -313,7 +312,7 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
               required
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder={accountType === '한국 원화(KRW) 통장' ? '150000' : '100'}
+              placeholder="150000"
               className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs tabular-nums focus:outline-none focus:border-amber-500"
             />
           </div>
@@ -353,7 +352,7 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
               >
                 <option value="전체">전체 계좌</option>
                 <option value="한국 원화(KRW) 통장">한국 원화(KRW) 통장</option>
-                <option value="해외 외화(USD) 통장">해외 외화(USD) 통장</option>
+                <option value="도매 정산(KRW) 통장">도매 정산(KRW) 통장</option>
               </select>
 
               <div className="inline-flex items-center gap-1 p-1 bg-zinc-100 rounded-lg">
@@ -437,14 +436,8 @@ export const BankLedgerTab: React.FC<BankLedgerTabProps> = ({
                             }`}
                           >
                             {entry.type === '입금' ? '+' : '-'}
-                            {entry.amount.toLocaleString('ko-KR')}
-                            {entry.currency === 'KRW' ? '원' : ' USD'}
+                            {entry.amount.toLocaleString('ko-KR')}원
                           </span>
-                          {entry.currency === 'USD' && (
-                            <span className="block text-[10px] text-zinc-500">
-                              (약 {entry.krwAmount.toLocaleString('ko-KR')}원)
-                            </span>
-                          )}
                         </td>
                         <td className="py-3 px-3 max-w-[180px] truncate text-zinc-600">
                           {entry.memo || '-'}

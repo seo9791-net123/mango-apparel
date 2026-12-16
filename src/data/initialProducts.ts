@@ -3,12 +3,12 @@ import { HeroConfig, NoticeItem, Product, SlideBannerItem } from '../types/store
 export const HERO_IMAGE_URL = '/src/assets/images/hero_mango_golf_resort_1797354233220.jpg';
 
 export const DEFAULT_HERO_CONFIG: HeroConfig = {
-  eyebrow: 'OVERSEAS DIRECT · GOLF & DAILY COLLECTION',
-  headline: '필드의 퍼포먼스를 일상의 여유로, 해외 직구 셀렉션',
+  eyebrow: 'WHOLESALE & RETAIL · GOLF & DAILY COLLECTION',
+  headline: '필드의 퍼포먼스를 일상의 여유로, 도·소매 전문 셀렉션',
   description:
-    '해외 직구 전문 프리미엄 남녀 골프웨어와 통기성 높은 데일리 리조트웨어를 중간 유통 마진 없이 항공특송 3~5일 내 받아보세요.',
+    '골프웨어부터 데일리 캐주얼까지, 합리적인 가격의 국내 도·소매 전문 의류 스토어입니다.',
   curationLabel: '2027 SEASON CURATION',
-  curationSubtext: '해외 직구 직소싱 · 합리적인 직구 가격',
+  curationSubtext: '도·소매 직거래 · 합리적인 공급 가격',
   imageUrl: HERO_IMAGE_URL,
 };
 
@@ -50,27 +50,27 @@ export const INITIAL_SLIDE_BANNERS: SlideBannerItem[] = [
 export const INITIAL_NOTICES: NoticeItem[] = [
   {
     id: 'notice-1',
-    title: '해외 직구 물류센터 항공특송 배송 안내',
+    title: '[필독] 국내 택배 배송 및 무료배송 기준 안내',
     content:
-      '평일 오후 3시 이전 결제 완료 주문 건은 당일 해외 직구 물류센터에서 정품 검수 후 항공특송으로 출고됩니다.\n\n인천공항 통관 및 국내 택배 인계를 거쳐 영업일 기준 3~5일 내 수령하실 수 있으며, 15만 원 이상 주문 시 국제 항공특송 배송비(9,000원)가 무료로 자동 적용됩니다.',
+      '평일 오후 3시 이전 결제 완료 주문 건은 국내 물류센터에서 꼼꼼한 검수 후 당일 출고(평일 당일~익일 출고)됩니다.\n\n10만 원 이상 주문 시 무료배송 혜택이 자동 적용되며, 10만 원 미만 주문 시 기본 국내 택배비 3,000원이 부과됩니다.',
     date: '2026-12-15',
     isPinned: true,
     showAsEntryPopup: true,
   },
   {
     id: 'notice-2',
-    title: '개인통관고유부호 입력 및 목록통관 $150 안내',
+    title: '[안내] 도·소매 및 단체·사업자 대량 구매 상담 안내',
     content:
-      '해외직구 세관 통관을 위해 주문서 작성 시 수령인 명의의 P로 시작하는 13자리 개인통관고유부호 입력이 필수입니다.\n\n총 상품 금액이 미화 $150(한화 약 200,000원)을 초과하는 경우 한국 세관 통관 시 관부가세가 부과될 수 있으므로 장바구니 내 자동 안내 메시지를 확인해 주세요.',
+      '망고의류는 개인 소매 구매뿐만 아니라 오프라인 의류 매장 사입, 골프 동호회·기업 단체복, 시즌 대량 주문을 환영합니다.\n\n사업자 및 대량 구매 시 별도 도매 단가 및 납기 협의가 가능하오니 상품 문의(Q&A) 또는 고객센터 카카오톡 채널로 문의해 주세요.',
     date: '2026-12-12',
     isPinned: true,
     showAsEntryPopup: false,
   },
   {
     id: 'notice-3',
-    title: '신규 회원가입 적립금 및 무료배송 혜택 안내',
+    title: '[규정] 국내 교환 및 반품 접수 안내',
     content:
-      '망고의류 일반 회원으로 가입하시면 주문 시 수령인 성함, 연락처, 개인통관고유부호가 자동으로 연동되어 더욱 빠르고 편리하게 해외직구 주문을 완료하실 수 있습니다.\n\n15만 원 이상 구매 시 전 품목 무료 항공특송 혜택이 상시 제공됩니다.',
+      '상품 수령 후 7일 이내 미착용 및 택(TAG) 미제거 상태에 한해 교환 및 반품 접수가 가능합니다.\n\n단순 변심 또는 사이즈 교환 시 국내 왕복 택배비 6,000원이 부과되며, 상품 불량 및 오배송의 경우 왕복 택배비는 망고의류가 전액 부담합니다.',
     date: '2026-12-08',
     isPinned: false,
     showAsEntryPopup: false,
@@ -145,7 +145,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     illustrationVariant: 'mens-polo',
     description:
-      '해외 직구 프리미엄 수출 공장에서 생산된 고밀도 아이스 피케 원단을 적용해 한여름 라운딩에서도 땀이 차지 않고 쾌적한 스윙을 돕습니다. 칼라와 소매 배색 디테일로 단정한 필드룩을 완성합니다.',
+      '프리미엄 기능성 공장에서 생산된 고밀도 아이스 피케 원단을 적용해 한여름 라운딩에서도 땀이 차지 않고 쾌적한 스윙을 돕습니다. 칼라와 소매 배색 디테일로 단정한 필드룩을 완성합니다.',
     longDescription:
       '무더운 여름철 18홀 내내 처음 입은 듯한 청량감을 유지하도록 설계된 아우룸 골프의 시그니처 쿨링 카라티입니다. 미세 공기층을 형성하는 기능성 벌집 피케 조직이 땀을 빠르게 흡수하고 건조시켜 피부에 달라붙지 않으며, UV50+ 자외선 차단 가공으로 강한 필드 햇볕 아래서도 쾌적한 컨디션을 지켜줍니다.',
     storyPoints: [
@@ -185,7 +185,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '없음 (단독 착용 쾌적)',
       washingGuide: '30℃ 이하 중성세제 단독 손세탁 또는 세탁망 약한 코스 권장 (건조기 사용 금지)',
     },
-    originNote: '해외 직구 물류센터 직발송 · 흡한속건 UV50+ 기능성',
+    originNote: '국내 물류센터 직발송 · 흡한속건 UV50+ 기능성',
   },
   {
     id: 'mg-golf-m-02',
@@ -236,7 +236,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '없음 (안감 포켓 메시 처리)',
       washingGuide: '찬물 뒤집어 세탁 권장 · 염소계 표백제 사용 금지',
     },
-    originNote: '해외 직구 물류센터 직발송 · 생활 발수 & 구김 방지 가공',
+    originNote: '국내 물류센터 직발송 · 생활 발수 & 구김 방지 가공',
   },
   {
     id: 'mg-golf-w-01',
@@ -287,7 +287,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '스커트 이너팬츠 일체형 내장',
       washingGuide: '찬물 중성세제 단독 손세탁 권장 · 비틀어 짜기 금지',
     },
-    originNote: '해외 직구 직소싱 · 이너팬츠 일체형',
+    originNote: '도·소매 직거래 · 이너팬츠 일체형',
   },
   {
     id: 'mg-golf-w-02',
@@ -338,7 +338,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '없음 (145g 초경량 홑겹)',
       washingGuide: '지퍼를 채운 상태에서 미온수 가벼운 손세탁 후 그늘 건조',
     },
-    originNote: '해외 직구 프리미엄 라인 · 145g 초경량 패커블',
+    originNote: '국내 물류센터 직발송 · 145g 초경량 패커블',
   },
   {
     id: 'mg-daily-m-01',
@@ -356,7 +356,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     illustrationVariant: 'mens-polo',
     description:
-      '해외 직구 고급 천연 린넨과 코튼을 황금 비율로 혼방해 까슬거림을 줄이고 통기성을 극대화한 오픈카라 반팔 셔츠입니다. 천연 자개 단추와 여유로운 릴렉스 핏으로 가성비 좋은 데일리룩을 완성합니다.',
+      '고급 천연 린넨과 코튼을 황금 비율로 혼방해 까슬거림을 줄이고 통기성을 극대화한 오픈카라 반팔 셔츠입니다. 천연 자개 단추와 여유로운 릴렉스 핏으로 가성비 좋은 데일리룩을 완성합니다.',
     longDescription:
       '리조트 여행부터 주말 브런치, 비즈니스 캐주얼까지 여름철 가장 손이 자주 가는 프렌치 린넨 오픈카라 셔츠입니다. 바이오 워싱 공정을 거쳐 첫 세탁 이후에도 수축이나 뒤틀림을 최소화했으며, 목선을 따라 자연스럽게 눕는 캠프 카라가 시원하고 여유로운 인상을 완성합니다.',
     storyPoints: [
@@ -388,7 +388,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '없음',
       washingGuide: '찬물 단독 울코스 또는 드라이클리닝 · 젖은 상태로 털어 그늘 건조',
     },
-    originNote: '해외 직영 아틀리에 · 워싱 가공으로 수축 최소화',
+    originNote: '국내 직영 아틀리에 · 워싱 가공으로 수축 최소화',
   },
   {
     id: 'mg-daily-m-02',
@@ -439,7 +439,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '앞판 무릎 반안감 처리',
       washingGuide: '세탁망에 넣어 찬물 울코스 또는 드라이클리닝 권장',
     },
-    originNote: '해외 직영 아틀리에 · 물세탁 가능 이지케어',
+    originNote: '국내 직영 아틀리에 · 물세탁 가능 이지케어',
   },
   {
     id: 'mg-daily-w-01',
@@ -489,7 +489,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '스커트 코튼 보일 안감 있음',
       washingGuide: '찬물 중성세제 단독 세탁 후 옷걸이에 걸어 자연 건조',
     },
-    originNote: '해외 직구 아틀리에 직배송 · 사이드 포켓 & 코튼 안감',
+    originNote: '국내 물류센터 직발송 · 사이드 포켓 & 코튼 안감',
   },
   {
     id: 'mg-daily-w-02',
@@ -539,7 +539,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '자켓 앞판 심지·바이어스 깔끔 마감',
       washingGuide: '형태 유지를 위해 드라이클리닝 권장',
     },
-    originNote: '해외 직구 직배송 · 자켓+팬츠 2PCS 구성',
+    originNote: '국내 물류센터 직발송 · 자켓+팬츠 2PCS 구성',
   },
   {
     id: 'mg-acc-01',
@@ -555,7 +555,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       '/src/assets/images/detail_polo_fabric_macro_1797358290575.jpg',
     ],
     illustrationVariant: 'mens-polo',
-    description: '최상급 양피 가죽을 적용해 뛰어난 밀착감과 그립 안정감을 제공하는 해외 직구 프리미엄 골프 장갑 세트입니다.',
+    description: '최상급 양피 가죽을 적용해 뛰어난 밀착감과 그립 안정감을 제공하는 프리미엄 골프 장갑 세트입니다.',
     longDescription: '필드 위 스윙의 완성도를 높여주는 최고급 천연 양피 골프 장갑입니다. 손바닥 면의 펀칭 가공으로 땀 배출이 원활하며, 미끄러짐 없는 단단한 그립감을 선사합니다.',
     sizeMeasurements: [
       { size: '21(S)', length: '손바닥둘레 21cm' },
@@ -571,7 +571,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '없음',
       washingGuide: '그늘진 곳에서 자연 건조 (세탁기 금지)',
     },
-    originNote: '해외 직구 물류센터 직발송 · 정품 검수 완료',
+    originNote: '국내 물류센터 직발송 · 검수 완료 당일 출고',
   },
   {
     id: 'mg-acc-02',
@@ -600,7 +600,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '해당없음',
       washingGuide: '가죽 클리너 사용 권장',
     },
-    originNote: '해외 직구 물류센터 직발송',
+    originNote: '국내 물류센터 직발송 · 당일~익일 출고',
   },
   {
     id: 'mg-acc-03',
@@ -629,7 +629,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '없음',
       washingGuide: '중성세제 손세탁 권장',
     },
-    originNote: '해외 직구 물류센터 직발송',
+    originNote: '국내 물류센터 직발송 · 당일~익일 출고',
   },
   {
     id: 'mg-acc-04',
@@ -658,6 +658,6 @@ export const INITIAL_PRODUCTS: Product[] = [
       lining: '생활방수 안감',
       washingGuide: '물티슈 또는 젖은 타올로 가벼운 오염 제거',
     },
-    originNote: '해외 직구 물류센터 직발송',
+    originNote: '국내 물류센터 직발송 · 당일~익일 출고',
   },
 ];

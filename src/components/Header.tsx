@@ -6,7 +6,12 @@ import {
   Shield,
   LayoutDashboard,
 } from 'lucide-react';
-import { ProductCategory, PublicMemberSession } from '../types/store';
+import {
+  AdminSession,
+  ProductCategory,
+  PublicMemberSession,
+} from '../types/store';
+import { getRoleBadgeInfo } from './admin/StaffManagementTab';
 
 export const CATEGORIES: ProductCategory[] = [
   '전체상품',
@@ -26,6 +31,7 @@ interface HeaderProps {
   onOpenCart: () => void;
   currentMember: PublicMemberSession | null;
   isAdmin: boolean;
+  adminSession: AdminSession | null;
   onOpenMemberAuth: () => void;
   onOpenAdminAuth: () => void;
   onOpenAdminDashboard: () => void;
@@ -74,36 +80,53 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCart,
   currentMember,
   isAdmin,
+  adminSession,
   onOpenMemberAuth,
   onOpenAdminAuth,
   onOpenAdminDashboard,
   onLogout,
 }) => {
+  const roleBadge = adminSession ? getRoleBadgeInfo(adminSession.role) : null;
+  const fullRoleLabel = adminSession
+    ? adminSession.role === 'ADMIN' && adminSession.username === 'admin'
+      ? '[최고관리자]'
+      : `[${adminSession.name}${
+          adminSession.position ? ` ${adminSession.position}` : ''
+        } (${roleBadge?.shortLabel || ''})]`
+    : '[최고관리자]';
+  const compactRoleLabel = adminSession
+    ? adminSession.role === 'ADMIN' && adminSession.username === 'admin'
+      ? '[최고관리자]'
+      : `[${adminSession.name}·${roleBadge?.shortLabel || ''}]`
+    : '[최고관리자]';
+
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-zinc-200">
       {/* 상단 슬림 공지 배너 */}
       <div className="bg-zinc-950 text-white px-4 py-1.5 text-center text-xs tracking-wide">
         <p className="truncate">
-          해외 직구 전문 골프웨어 &amp; 데일리 의류 · 항공특송 3~5일 빠른 직배송
+          국내 의류 도·소매 전문 스토어 · 평일 오후 3시 이전 주문 당일 출고
         </p>
       </div>
 
       {/* 메인 네비게이션 */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-3 lg:gap-6 h-16">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between gap-2 sm:gap-6 h-14 sm:h-16">
           {/* 좌측 브랜드 로고 */}
           <button
             type="button"
             onClick={() => onSelectCategory('전체상품')}
-            className="flex items-center gap-2.5 text-left shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 rounded-md"
+            className="flex items-center gap-2 text-left shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 rounded-md"
           >
-            <MangoMark />
+            <div className="w-6 h-6 sm:w-7 sm:h-7 shrink-0">
+              <MangoMark />
+            </div>
             <div className="flex flex-col leading-none">
-              <span className="text-lg font-bold tracking-tight text-zinc-950 whitespace-nowrap">
+              <span className="text-base sm:text-lg font-bold tracking-tight text-zinc-950 whitespace-nowrap">
                 망고의류
               </span>
               <span className="hidden sm:inline text-[10px] font-medium tracking-wider text-zinc-500 whitespace-nowrap mt-0.5">
-                MANGO APPAREL · OVERSEAS DIRECT
+                MANGO APPAREL · WHOLESALE &amp; RETAIL
               </span>
             </div>
           </button>
@@ -155,29 +178,39 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenCart}
               aria-label="장바구니 열기"
-              className="relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold text-zinc-800 bg-zinc-100 hover:bg-zinc-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="relative inline-flex items-center gap-1 px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold text-zinc-800 bg-zinc-100 hover:bg-zinc-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">장바구니</span>
-              <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-zinc-950 text-white text-[10px] font-bold tabular-nums">
+              <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] sm:min-w-[18px] sm:h-[18px] px-1 rounded-full bg-zinc-950 text-white text-[10px] font-bold tabular-nums">
                 {cartCount}
               </span>
             </button>
 
             {isAdmin ? (
               <>
+                <span
+                  title={fullRoleLabel}
+                  className={`inline-flex items-center px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold whitespace-nowrap max-w-[96px] sm:max-w-none truncate ${
+                    roleBadge?.className || 'bg-zinc-950 text-amber-300 border-zinc-800'
+                  }`}
+                >
+                  <span className="hidden sm:inline">{fullRoleLabel}</span>
+                  <span className="sm:hidden truncate">{compactRoleLabel}</span>
+                </span>
                 <button
                   type="button"
                   onClick={onOpenAdminDashboard}
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-950 text-white hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold bg-zinc-950 text-white hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <LayoutDashboard className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span>관리자 대시보드</span>
+                  <span className="hidden sm:inline">관리자 대시보드</span>
+                  <span className="sm:hidden">관리</span>
                 </button>
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium text-zinc-600 border border-zinc-200 hover:border-zinc-400 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-xs font-medium text-zinc-600 border border-zinc-200 hover:border-zinc-400 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5 shrink-0" />
                   <span>로그아웃</span>
@@ -185,14 +218,14 @@ export const Header: React.FC<HeaderProps> = ({
               </>
             ) : currentMember ? (
               <>
-                <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold text-zinc-950 bg-zinc-50 border border-zinc-200 whitespace-nowrap shrink-0">
+                <span className="inline-flex items-center gap-1 px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold text-zinc-950 bg-zinc-50 border border-zinc-200 whitespace-nowrap shrink-0">
                   <User className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                   <span>{currentMember.name}님</span>
                 </span>
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium text-zinc-600 border border-zinc-200 hover:border-zinc-400 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-xs font-medium text-zinc-600 border border-zinc-200 hover:border-zinc-400 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5 shrink-0" />
                   <span>로그아웃</span>
@@ -203,15 +236,16 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={onOpenMemberAuth}
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold text-zinc-800 border border-zinc-200 hover:border-zinc-400 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold text-zinc-800 border border-zinc-200 hover:border-zinc-400 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <User className="w-3.5 h-3.5 shrink-0" />
-                  <span>로그인 / 회원가입</span>
+                  <span className="hidden sm:inline">로그인 / 회원가입</span>
+                  <span className="sm:hidden">로그인</span>
                 </button>
                 <button
                   type="button"
                   onClick={onOpenAdminAuth}
-                  className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Shield className="w-3.5 h-3.5 shrink-0" />
                   <span>관리자</span>

@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Trash2, CheckCircle2, Building2, Coins } from 'lucide-react';
 import {
-  CurrencyCode,
   ExcludeAllCategory,
   Product,
   SupplierInboundRecord,
@@ -13,6 +12,8 @@ import { getTodayDateKey } from '../../utils/storeHelpers';
 interface SupplierInboundTabProps {
   products: Product[];
   inbounds: SupplierInboundRecord[];
+  hideCosts?: boolean;
+  isReadOnly?: boolean;
   onAddInbound: (record: SupplierInboundRecord) => void;
   onMarkPaid: (inboundId: string) => void;
   onDeleteInbound: (inboundId: string) => void;
@@ -29,6 +30,8 @@ const CATEGORIES: ExcludeAllCategory[] = [
 export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
   products,
   inbounds,
+  hideCosts = false,
+  isReadOnly = false,
   onAddInbound,
   onMarkPaid,
   onDeleteInbound,
@@ -42,7 +45,7 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
 
   // 폼 상태
   const [inboundDate, setInboundDate] = useState(todayKey);
-  const [supplierName, setSupplierName] = useState('해외 직구 거래처 (아우룸 텍스타일)');
+  const [supplierName, setSupplierName] = useState('아우룸 텍스타일 (국내 도매)');
   const [useCatalogProduct, setUseCatalogProduct] = useState(true);
   const [selectedProductId, setSelectedProductId] = useState(
     products[0]?.id || ''
@@ -54,7 +57,6 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
   const [color, setColor] = useState(products[0]?.colors[0] || '아이보리/차콜');
   const [quantity, setQuantity] = useState('10');
   const [unitPrice, setUnitPrice] = useState('38000');
-  const [currency, setCurrency] = useState<CurrencyCode>('KRW');
   const [paymentStatus, setPaymentStatus] =
     useState<SupplierPaymentStatus>('지급완료');
   const [memo, setMemo] = useState('');
@@ -107,7 +109,7 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
   const parsedQty = Math.max(0, Number(quantity) || 0);
   const parsedUnitPrice = Math.max(0, Number(unitPrice) || 0);
   const computedTotal = parsedQty * parsedUnitPrice;
-  const computedKrw = toKrwEquivalent(computedTotal, currency);
+  const computedKrw = toKrwEquivalent(computedTotal);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,10 +132,17 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
       setFormError('입고 수량은 1개 이상이어야 합니다.');
       return;
     }
-    if (parsedUnitPrice <= 0) {
+    if (!hideCosts && parsedUnitPrice <= 0) {
       setFormError('올바른 매입 단가를 입력해 주세요.');
       return;
     }
+
+    const effectiveUnitPrice = hideCosts ? 0 : parsedUnitPrice;
+    const effectiveTotal = hideCosts ? 0 : computedTotal;
+    const effectiveKrw = hideCosts ? 0 : computedKrw;
+    const effectivePaymentStatus: SupplierPaymentStatus = hideCosts
+      ? '미지급'
+      : paymentStatus;
 
     const record: SupplierInboundRecord = {
       id: `inb-${Date.now()}`,
@@ -149,11 +158,11 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
       size: size.trim() || 'FREE',
       color: color.trim() || '기본',
       quantity: parsedQty,
-      unitPrice: parsedUnitPrice,
-      currency,
-      totalAmount: computedTotal,
-      krwEquivalent: computedKrw,
-      paymentStatus,
+      unitPrice: effectiveUnitPrice,
+      currency: 'KRW',
+      totalAmount: effectiveTotal,
+      krwEquivalent: effectiveKrw,
+      paymentStatus: effectivePaymentStatus,
       memo: memo.trim(),
     };
 
@@ -163,18 +172,29 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
 
   return (
     <div className="space-y-6">
+      {isReadOnly && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-medium">
+          세무·회계 권한(ACCOUNTING)으로 접속 중입니다. 업체별 매입 내역 및 원화 환산 금액을 열람할 수 있으며, 신규 등록·삭제는 최고관리자 또는 영업·물류 담당자가 처리합니다.
+        </div>
+      )}
+      {hideCosts && (
+        <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 font-medium">
+          영업·물류 권한(SALES) 보안 정책에 따라 거래처 매입 단가 및 총 매입 금액은 <strong className="font-mono">***</strong> 마스킹 처리됩니다.
+        </div>
+      )}
+
       {/* 상단 요약 카드 */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-5 rounded-xl border border-zinc-200 bg-[#FAF8F5]">
           <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
-            <span>{monthFilter ? `${monthFilter} 총 매입액` : '전체 총 매입액'} (원화 환산)</span>
+            <span>{monthFilter ? `${monthFilter} 총 매입액` : '전체 총 매입액'}</span>
             <Coins className="w-4 h-4 text-amber-600" />
           </div>
           <p className="mt-2.5 text-2xl font-bold text-zinc-950 tabular-nums">
-            {monthlyTotalKrw.toLocaleString('ko-KR')}원
+            {hideCosts ? '*** 원' : `${monthlyTotalKrw.toLocaleString('ko-KR')}원`}
           </p>
           <p className="mt-1 text-[11px] text-zinc-500">
-            USD 매입분 1 USD = 1,380 KRW 기준 자동 환산
+            {hideCosts ? '보안 권한으로 원가 비공개' : '국내 도매 거래처 매입 합계 (KRW)'}
           </p>
         </div>
 
@@ -197,16 +217,17 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
             <span className="text-[11px] font-bold text-amber-700">정산 대기</span>
           </div>
           <p className="mt-2.5 text-2xl font-bold text-amber-700 tabular-nums">
-            {unpaidTotalKrw.toLocaleString('ko-KR')}원
+            {hideCosts ? '*** 원' : `${unpaidTotalKrw.toLocaleString('ko-KR')}원`}
           </p>
           <p className="mt-1 text-[11px] text-zinc-500">
-            지급완료 처리 시 통장 출금 자동 기록
+            {hideCosts ? '보안 권한으로 금액 비공개' : '지급완료 처리 시 통장 출금 자동 기록'}
           </p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* 좌측: 입고 등록 폼 */}
+        {/* 좌측: 입고 등록 폼 (읽기전용 계정은 숨김) */}
+        {!isReadOnly && (
         <form
           onSubmit={handleSubmit}
           className="xl:col-span-5 p-5 rounded-xl border border-zinc-200 bg-zinc-50/70 space-y-4 self-start"
@@ -214,7 +235,7 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
           <div>
             <h3 className="text-sm font-bold text-zinc-950">새 거래처 입고 등록</h3>
             <p className="text-xs text-zinc-500 mt-0.5">
-              등록 시 창고 재고(+수량)와 지급완료 매입 출금이 자동 연동됩니다.
+              등록 시 창고 재고(+수량)가 즉시 반영됩니다.
             </p>
           </div>
 
@@ -248,14 +269,14 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
                 list="mango-suppliers-list"
                 value={supplierName}
                 onChange={(e) => setSupplierName(e.target.value)}
-                placeholder="예: 해외 직구 거래처 (아우룸 텍스타일)"
+                placeholder="예: 아우룸 텍스타일 (국내 도매)"
                 className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs focus:outline-none focus:border-amber-500"
               />
               <datalist id="mango-suppliers-list">
-                <option value="해외 직구 거래처 (아우룸 텍스타일)" />
-                <option value="글로벌 스포츠 팩토리" />
-                <option value="망고 직구 아틀리에" />
-                <option value="프리미엄 테일러 공방" />
+                <option value="아우룸 텍스타일 (국내 도매)" />
+                <option value="대한 스포츠 팩토리" />
+                <option value="망고 도매 아틀리에" />
+                <option value="성수 테일러 공방" />
               </datalist>
             </div>
 
@@ -370,62 +391,48 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                매입 단가 &amp; 통화 *
-              </label>
-              <div className="flex gap-1.5">
-                <input
-                  type="number"
-                  min={1}
-                  required
-                  value={unitPrice}
-                  onChange={(e) => setUnitPrice(e.target.value)}
-                  className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs tabular-nums focus:outline-none focus:border-amber-500"
-                />
-                <select
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                  className="px-2 py-2 rounded-lg bg-white border border-zinc-300 text-xs font-semibold focus:outline-none focus:border-amber-500"
-                >
-                  <option value="KRW">KRW</option>
-                  <option value="USD">USD</option>
-                </select>
-              </div>
-            </div>
+            {!hideCosts && (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                    매입 단가 (원) *
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={unitPrice}
+                    onChange={(e) => setUnitPrice(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs tabular-nums focus:outline-none focus:border-amber-500"
+                  />
+                </div>
 
-            <div className="sm:col-span-2 p-3 rounded-lg bg-white border border-zinc-200 flex items-center justify-between text-xs tabular-nums">
-              <span className="text-zinc-600 font-medium">총 매입금액 (자동 계산)</span>
-              <div className="text-right">
-                <span className="font-bold text-zinc-950">
-                  {computedTotal.toLocaleString('ko-KR')}{' '}
-                  {currency === 'KRW' ? '원' : 'USD'}
-                </span>
-                {currency === 'USD' && (
-                  <p className="text-[11px] text-zinc-500">
-                    약 {computedKrw.toLocaleString('ko-KR')}원
-                  </p>
-                )}
-              </div>
-            </div>
+                <div className="sm:col-span-2 p-3 rounded-lg bg-white border border-zinc-200 flex items-center justify-between text-xs tabular-nums">
+                  <span className="text-zinc-600 font-medium">총 매입금액 (자동 계산)</span>
+                  <span className="font-bold text-zinc-950">
+                    {computedTotal.toLocaleString('ko-KR')}원
+                  </span>
+                </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                결제 상태
-              </label>
-              <select
-                value={paymentStatus}
-                onChange={(e) =>
-                  setPaymentStatus(e.target.value as SupplierPaymentStatus)
-                }
-                className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs font-semibold focus:outline-none focus:border-amber-500"
-              >
-                <option value="지급완료">지급완료 (통장 출금 자동기록)</option>
-                <option value="미지급">미지급 (외상 매입)</option>
-              </select>
-            </div>
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                    결제 상태
+                  </label>
+                  <select
+                    value={paymentStatus}
+                    onChange={(e) =>
+                      setPaymentStatus(e.target.value as SupplierPaymentStatus)
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs font-semibold focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="지급완료">지급완료 (통장 출금 자동기록)</option>
+                    <option value="미지급">미지급 (외상 매입)</option>
+                  </select>
+                </div>
+              </>
+            )}
 
-            <div>
+            <div className={hideCosts ? 'sm:col-span-2' : ''}>
               <label className="block text-xs font-semibold text-zinc-700 mb-1">
                 비고
               </label>
@@ -447,9 +454,10 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
             <span>입고 내역 등록 및 재고 반영</span>
           </button>
         </form>
+        )}
 
         {/* 우측: 거래처 필터 + 입고 내역 테이블 */}
-        <div className="xl:col-span-7 space-y-3">
+        <div className={`${isReadOnly ? 'xl:col-span-12' : 'xl:col-span-7'} space-y-3`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <select
@@ -526,13 +534,11 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
                           +{item.quantity}
                         </td>
                         <td className="py-3 px-3 text-right tabular-nums">
-                          <span className="font-bold text-zinc-950">
-                            {item.totalAmount.toLocaleString('ko-KR')}
-                            {item.currency === 'KRW' ? '원' : ' USD'}
-                          </span>
-                          {item.currency === 'USD' && (
-                            <span className="block text-[10px] text-zinc-500">
-                              (약 {item.krwEquivalent.toLocaleString('ko-KR')}원)
+                          {hideCosts ? (
+                            <span className="font-mono font-bold text-zinc-400">***</span>
+                          ) : (
+                            <span className="font-bold text-zinc-950">
+                              {item.totalAmount.toLocaleString('ko-KR')}원
                             </span>
                           )}
                         </td>
@@ -541,6 +547,10 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
                             <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>지급완료</span>
+                            </span>
+                          ) : hideCosts || isReadOnly ? (
+                            <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-semibold text-[11px]">
+                              미지급
                             </span>
                           ) : (
                             <button
@@ -553,14 +563,18 @@ export const SupplierInboundTab: React.FC<SupplierInboundTabProps> = ({
                           )}
                         </td>
                         <td className="py-3 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => onDeleteInbound(item.id)}
-                            aria-label="입고 내역 삭제"
-                            className="p-1.5 rounded text-zinc-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {isReadOnly ? (
+                            <span className="text-[11px] text-zinc-400">열람전용</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteInbound(item.id)}
+                              aria-label="입고 내역 삭제"
+                              className="p-1.5 rounded text-zinc-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))

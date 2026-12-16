@@ -97,7 +97,7 @@ export const HeroAndSlideBanners: React.FC<HeroAndSlideBannersProps> = ({
     }
     const saved = onUpdateHero({
       ...heroDraft,
-      eyebrow: heroDraft.eyebrow.trim() || 'OVERSEAS DIRECT',
+      eyebrow: heroDraft.eyebrow.trim() || 'WHOLESALE & RETAIL',
       headline: heroDraft.headline.trim(),
       description: heroDraft.description.trim(),
       curationLabel: heroDraft.curationLabel.trim() || '2027 SEASON CURATION',
@@ -167,13 +167,13 @@ export const HeroAndSlideBanners: React.FC<HeroAndSlideBannersProps> = ({
     <>
       {/* 메인 히어로 섹션 */}
       <section className="border-b border-zinc-200 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-stretch">
             {/* 좌측 타이포그래피 & 브랜드 메시지 */}
-            <div className="lg:col-span-5 flex flex-col justify-between py-2">
+            <div className="lg:col-span-5 flex flex-col justify-between py-1 sm:py-2">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold tracking-wider text-amber-600 uppercase">
+                  <p className="text-[11px] sm:text-xs font-semibold tracking-wider text-amber-600 uppercase mb-1 sm:mb-0">
                     {heroConfig.eyebrow}
                   </p>
                   {isAdmin && (
@@ -193,21 +193,21 @@ export const HeroAndSlideBanners: React.FC<HeroAndSlideBannersProps> = ({
                 </div>
 
                 <h1
-                  className="mt-3 text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-zinc-950 leading-[1.18]"
+                  className="mt-1.5 sm:mt-3 text-2xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-zinc-950 leading-snug sm:leading-[1.18]"
                   style={{ textWrap: 'balance' }}
                 >
                   {heroConfig.headline}
                 </h1>
 
-                <p className="mt-4 text-sm sm:text-base text-zinc-600 leading-relaxed max-w-md">
+                <p className="mt-2 sm:mt-4 text-xs sm:text-base text-zinc-600 leading-relaxed max-w-md">
                   {heroConfig.description}
                 </p>
 
-                <div className="mt-7 flex flex-wrap items-center gap-3">
+                <div className="mt-4 sm:mt-7 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     onClick={onBrowseCollection}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-zinc-950 text-white text-sm font-semibold hover:bg-zinc-800 transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 sm:px-6 sm:py-3 rounded-lg bg-zinc-950 text-white text-xs sm:text-sm font-semibold hover:bg-zinc-800 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <span>전체 컬렉션 보기</span>
                     <ArrowRight className="w-4 h-4" />
@@ -215,24 +215,24 @@ export const HeroAndSlideBanners: React.FC<HeroAndSlideBannersProps> = ({
                 </div>
               </div>
 
-              {/* 직구 핵심 안내 스트립 */}
-              <div className="mt-8 pt-6 border-t border-zinc-200 grid grid-cols-3 gap-4">
+              {/* 도·소매 및 국내 배송 핵심 안내 스트립 */}
+              <div className="mt-4 pt-4 sm:mt-8 sm:pt-6 border-t border-zinc-200 grid grid-cols-3 gap-2 sm:gap-4">
                 <div>
-                  <p className="text-xs text-zinc-500">항공특송 직배송</p>
-                  <p className="mt-1 text-sm font-semibold text-zinc-950 tabular-nums">
-                    영업일 3~5일
+                  <p className="text-[11px] sm:text-xs text-zinc-500">국내 택배 빠른 배송</p>
+                  <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm font-semibold text-zinc-950 tabular-nums">
+                    평일 당일~익일 출고
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-zinc-500">무료배송 기준</p>
-                  <p className="mt-1 text-sm font-semibold text-zinc-950 tabular-nums">
-                    150,000원 이상
+                  <p className="text-[11px] sm:text-xs text-zinc-500">무료배송 기준</p>
+                  <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm font-semibold text-zinc-950 tabular-nums">
+                    100,000원 이상
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-zinc-500">목록통관 한도</p>
-                  <p className="mt-1 text-sm font-semibold text-zinc-950 tabular-nums">
-                    $150 (약 20만 원)
+                  <p className="text-[11px] sm:text-xs text-zinc-500">도·소매 대량 구매</p>
+                  <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm font-semibold text-zinc-950 tabular-nums">
+                    사업자·단체 주문 환영
                   </p>
                 </div>
               </div>

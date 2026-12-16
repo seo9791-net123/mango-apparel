@@ -19,9 +19,13 @@ import {
   Globe,
   UserCog,
   MessageSquare,
+  Shield,
+  Building2,
 } from 'lucide-react';
 import {
+  AdminSession,
   BankLedgerEntry,
+  BusinessInfo,
   DetailImageLayoutItem,
   ExcludeAllCategory,
   ImageDisplaySettings,
@@ -34,6 +38,8 @@ import {
   OrderStatus,
   Product,
   ProductInquiry,
+  StaffAccount,
+  StaffRole,
   SupplierInboundRecord,
   VisitorLogEntry,
 } from '../types/store';
@@ -59,10 +65,15 @@ import {
   countOrdersForMember,
 } from './admin/MemberManagementTab';
 import { ProductInquiryTab } from './admin/ProductInquiryTab';
+import {
+  StaffManagementTab,
+  getRoleBadgeInfo,
+} from './admin/StaffManagementTab';
 
 interface AdminDashboardModalProps {
   isOpen: boolean;
   isAdmin: boolean;
+  adminSession: AdminSession | null;
   products: Product[];
   orders: OrderRecord[];
   visitorLogs: VisitorLogEntry[];
@@ -72,6 +83,8 @@ interface AdminDashboardModalProps {
   ledger: BankLedgerEntry[];
   members: MemberAccount[];
   inquiries: ProductInquiry[];
+  staffAccounts: StaffAccount[];
+  businessInfo: BusinessInfo;
   onClose: () => void;
   onAddProduct: (product: Product) => boolean | void;
   onUpdateProduct: (product: Product) => boolean | void;
@@ -105,7 +118,6 @@ interface AdminDashboardModalProps {
     memberId: string,
     updates: {
       grade: MemberGrade;
-      customsCode?: string;
       adminMemo: string;
     }
   ) => void;
@@ -113,6 +125,13 @@ interface AdminDashboardModalProps {
   onDeleteMember: (memberId: string) => void;
   onAnswerInquiry: (inquiryId: string, answer: string) => void;
   onDeleteInquiry: (inquiryId: string) => void;
+  customTermsText: string;
+  customPrivacyText: string;
+  onSaveLegalPolicies: (terms: string, privacy: string) => void;
+  onSaveBusinessInfo: (info: BusinessInfo) => void;
+  onAddStaff: (staff: StaffAccount) => void;
+  onUpdateStaff: (staff: StaffAccount) => void;
+  onDeleteStaff: (staffId: string) => void;
 }
 
 type AdminTab =
@@ -124,7 +143,29 @@ type AdminTab =
   | 'ledger'
   | 'notices_csv'
   | 'members'
-  | 'inquiries';
+  | 'inquiries'
+  | 'staff';
+
+const ROLE_ALLOWED_TABS: Record<StaffRole, AdminTab[]> = {
+  ADMIN: [
+    'visitors',
+    'products',
+    'inbounds',
+    'inventory',
+    'orders',
+    'ledger',
+    'notices_csv',
+    'members',
+    'inquiries',
+    'staff',
+  ],
+  SALES: ['products', 'inbounds', 'inventory', 'orders', 'members', 'inquiries'],
+  ACCOUNTING: ['inbounds', 'orders', 'ledger', 'notices_csv'],
+};
+
+function canAccessTab(role: StaffRole, tab: AdminTab): boolean {
+  return ROLE_ALLOWED_TABS[role].includes(tab);
+}
 
 type CsvDataset =
   | 'products'
@@ -157,6 +198,7 @@ function getStockStatusLabel(stock: number): string {
 export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   isOpen,
   isAdmin,
+  adminSession,
   products,
   orders,
   visitorLogs,
@@ -166,6 +208,8 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   ledger,
   members,
   inquiries,
+  staffAccounts,
+  businessInfo,
   onClose,
   onAddProduct,
   onUpdateProduct,
@@ -191,7 +235,15 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   onDeleteMember,
   onAnswerInquiry,
   onDeleteInquiry,
+  customTermsText,
+  customPrivacyText,
+  onSaveLegalPolicies,
+  onSaveBusinessInfo,
+  onAddStaff,
+  onUpdateStaff,
+  onDeleteStaff,
 }) => {
+  const currentRole: StaffRole = adminSession?.role || 'ADMIN';
   const [activeTab, setActiveTab] = useState<AdminTab>('visitors');
   const [csvDataset, setCsvDataset] = useState<CsvDataset>('orders');
 
@@ -229,6 +281,56 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [noticePopup, setNoticePopup] = useState(false);
   const [noticeFormError, setNoticeFormError] = useState<string | null>(null);
 
+  // 이용약관 및 개인정보처리방침 수정 상태
+  const [adminTermsInput, setAdminTermsInput] = useState(customTermsText);
+  const [adminPrivacyInput, setAdminPrivacyInput] = useState(customPrivacyText);
+  const [legalSaveMessage, setLegalSaveMessage] = useState<string | null>(null);
+
+  // 사업자 정보 및 고객센터 수정 상태
+  const [bizDraft, setBizDraft] = useState<BusinessInfo>(businessInfo);
+  const [bizSaveMessage, setBizSaveMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setAdminTermsInput(customTermsText);
+      setAdminPrivacyInput(customPrivacyText);
+      setLegalSaveMessage(null);
+      setBizDraft(businessInfo);
+      setBizSaveMessage(null);
+    }
+  }, [isOpen, customTermsText, customPrivacyText, businessInfo]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const allowed = ROLE_ALLOWED_TABS[currentRole];
+    if (!allowed.includes(activeTab)) {
+      setActiveTab(allowed[0]);
+    }
+  }, [isOpen, currentRole, activeTab]);
+
+  const handleSaveLegalSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSaveLegalPolicies(adminTermsInput, adminPrivacyInput);
+    setLegalSaveMessage('이용약관 및 개인정보처리방침 내용이 성공적으로 저장되었습니다.');
+    setTimeout(() => setLegalSaveMessage(null), 3000);
+  };
+
+  const handleSaveBusinessSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSaveBusinessInfo({
+      companyName: bizDraft.companyName.trim() || '망고의류 (MANGO APPAREL)',
+      ceoName: bizDraft.ceoName.trim(),
+      businessNumber: bizDraft.businessNumber.trim(),
+      mailOrderNumber: bizDraft.mailOrderNumber.trim(),
+      csHours: bizDraft.csHours.trim() || '평일 10:00 ~ 17:00 (주말/공휴일 휴무)',
+      csEmail: bizDraft.csEmail.trim(),
+      kakaoChannelId: bizDraft.kakaoChannelId.trim(),
+      kakaoChannelUrl: bizDraft.kakaoChannelUrl.trim(),
+    });
+    setBizSaveMessage('사업자 정보 및 고객센터 안내가 하단 푸터에 즉시 반영되었습니다.');
+    setTimeout(() => setBizSaveMessage(null), 3000);
+  };
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -252,7 +354,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   ).length;
   const unansweredInquiryCount = inquiries.filter((i) => !i.answer).length;
 
-  const navItems: {
+  const allNavItems: {
     id: AdminTab;
     label: string;
     icon: React.ReactNode;
@@ -296,7 +398,10 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     },
     {
       id: 'notices_csv',
-      label: '7. 공지사항 및 엑셀 출력',
+      label:
+        currentRole === 'ACCOUNTING'
+          ? '7. 통합 엑셀(CSV) 출력'
+          : '7. 공지·약관·사업자 & 엑셀',
       icon: <FileSpreadsheet className="w-4 h-4 shrink-0" />,
     },
     {
@@ -311,7 +416,16 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
       icon: <MessageSquare className="w-4 h-4 shrink-0" />,
       badge: `${unansweredInquiryCount}`,
     },
+    {
+      id: 'staff',
+      label: '10. 직원 및 권한 관리',
+      icon: <Shield className="w-4 h-4 shrink-0" />,
+      badge: `${staffAccounts.length}`,
+    },
   ];
+
+  const navItems = allNavItems.filter((item) => canAccessTab(currentRole, item.id));
+  const roleBadge = getRoleBadgeInfo(currentRole);
 
   // 상품 폼 핸들러
   const resetProductForm = () => {
@@ -439,7 +553,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
               : 'womens-dress'),
       description:
         description.trim() ||
-        '해외 직구 직소싱 정품으로 항공특송을 통해 영업일 기준 3~5일 내 안전하게 직배송됩니다.',
+        '국내 물류센터 직발송 상품으로 평일 오후 3시 이전 주문 시 당일 출고됩니다.',
       longDescription: longDescription.trim() || undefined,
       storyPoints: existingProduct?.storyPoints,
       sizeMeasurements: parsedMeasurements,
@@ -461,7 +575,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         : undefined,
       originNote:
         existingProduct?.originNote ||
-        '해외 직구 물류센터 직발송 · 정품 검수 완료',
+        '국내 물류센터 직발송 · 도·소매 검수 완료',
     };
 
     const saved = editingProductId
@@ -594,7 +708,6 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           '주문일시',
           '수령인',
           '휴대폰',
-          '개인통관고유부호',
           '배송지',
           '주문상품/옵션',
           '결제수단',
@@ -611,7 +724,6 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           o.createdAt,
           o.recipientName,
           o.phone,
-          o.customsCode,
           o.address,
           o.items.map((i) => `${i.name}(${i.size}/${i.color} x${i.quantity})`).join(', '),
           o.paymentMethod === 'bank_transfer'
@@ -668,7 +780,6 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           '아이디',
           '이름',
           '휴대폰번호',
-          '개인통관고유부호',
           '누적주문건수',
           '회원등급',
           '관리자메모',
@@ -678,7 +789,6 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           m.id,
           m.name,
           m.phone,
-          m.customsCode || '미등록',
           countOrdersForMember(m, orders),
           m.grade || '일반',
           m.adminMemo || '',
@@ -708,12 +818,23 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
       >
         {/* 상단 헤더 */}
         <div className="px-6 py-4 bg-zinc-950 text-white flex items-center justify-between shrink-0">
-          <div>
-            <h2 className="text-base font-bold tracking-tight">
-              망고의류 통합 ERP &amp; 관리자 대시보드
-            </h2>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              방문자 통계 · 상품 · 업체 입고 · 창고 재고 · 배송/반품 · 통장 장부 · 공지 및 엑셀 출력
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-bold tracking-tight">
+                망고의류 통합 ERP &amp; 관리자 대시보드
+              </h2>
+              <span className="inline-flex items-center px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-amber-300">
+                {adminSession
+                  ? `${adminSession.name}${adminSession.position ? ` ${adminSession.position}` : ''} (${roleBadge.shortLabel})`
+                  : '최고관리자'}
+              </span>
+            </div>
+            <p className="text-xs text-zinc-400 mt-0.5 truncate">
+              {currentRole === 'ADMIN'
+                ? '방문자 통계 · 상품 · 업체 입고 · 창고 재고 · 배송/반품 · 통장 장부 · 공지/약관/사업자 · 직원 관리'
+                : currentRole === 'SALES'
+                  ? '영업/물류 담당 권한: 상품 등록 · 입고(원가 마스킹) · 재고 · 배송/반품 · 회원 · Q&A'
+                  : '세무/회계 담당 권한: 매입 열람 · 매출/환불 열람 · 통장 입출금 장부 · 통합 엑셀 출력'}
             </p>
           </div>
           <button
@@ -785,8 +906,18 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 
           {/* 메인 컨텐츠 패널 */}
           <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 bg-white">
+            {!canAccessTab(currentRole, activeTab) && (
+              <div className="py-20 text-center space-y-2">
+                <Shield className="w-8 h-8 text-zinc-400 mx-auto" />
+                <p className="text-sm font-bold text-zinc-900">접근 권한이 없습니다.</p>
+                <p className="text-xs text-zinc-500">
+                  현재 로그인한 직무 등급({roleBadge.label})에서는 해당 메뉴를 열람할 수 없습니다.
+                </p>
+              </div>
+            )}
+
             {/* TAB 1: 방문자 통계 */}
-            {activeTab === 'visitors' && (
+            {activeTab === 'visitors' && canAccessTab(currentRole, 'visitors') && (
               <div className="space-y-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div className="p-6 rounded-xl border border-zinc-200 bg-[#FAF8F5]">
@@ -875,7 +1006,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
             )}
 
             {/* TAB 2: 상품 등록 및 관리 */}
-            {activeTab === 'products' && (
+            {activeTab === 'products' && canAccessTab(currentRole, 'products') && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                 <div className="lg:col-span-6">
                   <form
@@ -1272,10 +1403,12 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
             )}
 
             {/* TAB 3: 업체별 입고 관리 */}
-            {activeTab === 'inbounds' && (
+            {activeTab === 'inbounds' && canAccessTab(currentRole, 'inbounds') && (
               <SupplierInboundTab
                 products={products}
                 inbounds={inbounds}
+                hideCosts={currentRole === 'SALES'}
+                isReadOnly={currentRole === 'ACCOUNTING'}
                 onAddInbound={onAddInbound}
                 onMarkPaid={onMarkInboundPaid}
                 onDeleteInbound={onDeleteInbound}
@@ -1283,7 +1416,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
             )}
 
             {/* TAB 4: 창고 재고 관리 */}
-            {activeTab === 'inventory' && (
+            {activeTab === 'inventory' && canAccessTab(currentRole, 'inventory') && (
               <WarehouseInventoryTab
                 inventory={inventory}
                 onAdjustStock={onAdjustStock}
@@ -1291,10 +1424,11 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
             )}
 
             {/* TAB 5: 고객 배송/반품 관리 */}
-            {activeTab === 'orders' && (
+            {activeTab === 'orders' && canAccessTab(currentRole, 'orders') && (
               <OrderLogisticsTab
                 products={products}
                 orders={orders}
+                isReadOnly={currentRole === 'ACCOUNTING'}
                 onUpdateOrderStatus={onUpdateOrderStatus}
                 onSaveTracking={onSaveTracking}
                 onProcessReturn={onProcessReturn}
@@ -1303,7 +1437,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
             )}
 
             {/* TAB 6: 통장 및 입출금 관리 */}
-            {activeTab === 'ledger' && (
+            {activeTab === 'ledger' && canAccessTab(currentRole, 'ledger') && (
               <BankLedgerTab
                 ledger={ledger}
                 onAddLedgerEntry={onAddLedgerEntry}
@@ -1311,8 +1445,8 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
               />
             )}
 
-            {/* TAB 7: 공지사항 및 엑셀 출력 */}
-            {activeTab === 'notices_csv' && (
+            {/* TAB 7: 공지사항, 약관/사업자 설정 및 엑셀 출력 */}
+            {activeTab === 'notices_csv' && canAccessTab(currentRole, 'notices_csv') && (
               <div className="space-y-10">
                 {/* 7-1: 통합 엑셀(CSV) 데이터 보기 및 다운로드 */}
                 <section className="space-y-4">
@@ -1322,7 +1456,9 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                         통합 엑셀(CSV) 데이터 보기 및 다운로드
                       </h3>
                       <p className="text-xs text-zinc-500 mt-0.5">
-                        상품·창고재고·주문배송·통장장부·회원목록·방문자로그를 UTF-8 BOM 엑셀 파일로 내보냅니다.
+                        {currentRole === 'ACCOUNTING'
+                          ? '주문매출·창고재고·통장장부·상품 내역을 UTF-8 BOM 엑셀 파일로 내보냅니다.'
+                          : '상품·창고재고·주문배송·통장장부·회원목록·방문자로그를 UTF-8 BOM 엑셀 파일로 내보냅니다.'}
                       </p>
                     </div>
                     <button
@@ -1342,8 +1478,18 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                         { id: 'inventory', label: `창고 재고 현황 (${inventory.length})` },
                         { id: 'ledger', label: `통장 입출금 장부 (${ledger.length})` },
                         { id: 'products', label: `상품 목록 (${products.length})` },
-                        { id: 'members', label: `회원 목록 (${members.length})` },
-                        { id: 'visitors', label: `방문자 로그 (${visitorLogs.length})` },
+                        ...(currentRole === 'ADMIN'
+                          ? [
+                              {
+                                id: 'members' as CsvDataset,
+                                label: `회원 목록 (${members.length})`,
+                              },
+                              {
+                                id: 'visitors' as CsvDataset,
+                                label: `방문자 로그 (${visitorLogs.length})`,
+                              },
+                            ]
+                          : []),
                       ] as { id: CsvDataset; label: string }[]
                     ).map((tab) => (
                       <button
@@ -1434,7 +1580,6 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">주문번호</th>
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">주문일시</th>
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">수령인</th>
-                              <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">개인통관고유부호</th>
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">진행상태</th>
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">택배사/운송장</th>
                               <th className="py-2.5 px-3 font-semibold text-right">총결제금액</th>
@@ -1443,7 +1588,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                           <tbody className="divide-y divide-zinc-200">
                             {orders.length === 0 ? (
                               <tr>
-                                <td colSpan={7} className="py-10 text-center text-zinc-500">
+                                <td colSpan={6} className="py-10 text-center text-zinc-500">
                                   아직 접수된 주문 내역이 없습니다.
                                 </td>
                               </tr>
@@ -1453,7 +1598,6 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                   <td className="py-2.5 px-3 border-r border-zinc-200 font-mono font-semibold">{o.orderNumber}</td>
                                   <td className="py-2.5 px-3 border-r border-zinc-200 tabular-nums">{o.createdAt}</td>
                                   <td className="py-2.5 px-3 border-r border-zinc-200">{o.recipientName} ({o.phone})</td>
-                                  <td className="py-2.5 px-3 border-r border-zinc-200 font-mono">{o.customsCode}</td>
                                   <td className="py-2.5 px-3 border-r border-zinc-200 font-semibold">{o.status}</td>
                                   <td className="py-2.5 px-3 border-r border-zinc-200 font-mono">
                                     {o.trackingNumber ? `${o.courier} ${o.trackingNumber}` : '미등록'}
@@ -1478,7 +1622,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">분류</th>
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">거래처/고객</th>
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold text-right">거래금액</th>
-                              <th className="py-2.5 px-3 font-semibold text-right">원화환산액</th>
+                              <th className="py-2.5 px-3 font-semibold text-right">정산금액(KRW)</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-zinc-200">
@@ -1490,7 +1634,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                 <td className="py-2.5 px-3 border-r border-zinc-200">{l.category}</td>
                                 <td className="py-2.5 px-3 border-r border-zinc-200 font-medium">{l.counterparty}</td>
                                 <td className="py-2.5 px-3 border-r border-zinc-200 text-right tabular-nums">
-                                  {l.amount.toLocaleString('ko-KR')} {l.currency}
+                                  {l.amount.toLocaleString('ko-KR')}원
                                 </td>
                                 <td className="py-2.5 px-3 text-right tabular-nums font-bold">
                                   {l.krwAmount.toLocaleString('ko-KR')}원
@@ -1509,7 +1653,6 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">아이디</th>
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">이름</th>
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">휴대폰 번호</th>
-                              <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">개인통관고유부호</th>
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold text-right">누적주문</th>
                               <th className="py-2.5 px-3 border-r border-zinc-200 font-semibold">등급</th>
                               <th className="py-2.5 px-3 font-semibold">관리 메모</th>
@@ -1518,7 +1661,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                           <tbody className="divide-y divide-zinc-200">
                             {members.length === 0 ? (
                               <tr>
-                                <td colSpan={8} className="py-10 text-center text-zinc-500">
+                                <td colSpan={7} className="py-10 text-center text-zinc-500">
                                   가입된 회원이 없습니다.
                                 </td>
                               </tr>
@@ -1529,7 +1672,6 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                   <td className="py-2.5 px-3 border-r border-zinc-200 font-mono font-semibold">{m.id}</td>
                                   <td className="py-2.5 px-3 border-r border-zinc-200 font-semibold">{m.name}</td>
                                   <td className="py-2.5 px-3 border-r border-zinc-200 tabular-nums">{m.phone}</td>
-                                  <td className="py-2.5 px-3 border-r border-zinc-200 font-mono">{m.customsCode || '미등록'}</td>
                                   <td className="py-2.5 px-3 border-r border-zinc-200 text-right tabular-nums font-semibold">
                                     {countOrdersForMember(m, orders)}건
                                   </td>
@@ -1576,7 +1718,9 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                   </div>
                 </section>
 
-                {/* 7-2: 공지사항 통합 관리 */}
+                {/* 7-2: 공지사항 통합 관리 (최고관리자 전용) */}
+                {currentRole === 'ADMIN' && (
+                <>
                 <section className="pt-8 border-t border-zinc-200 grid grid-cols-1 lg:grid-cols-12 gap-8">
                   <div className="lg:col-span-5">
                     <form
@@ -1613,7 +1757,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                           required
                           value={noticeTitle}
                           onChange={(e) => setNoticeTitle(e.target.value)}
-                          placeholder="예: 설 연휴 해외 직구 항공특송 일정 안내"
+                          placeholder="예: 설 연휴 국내 택배 출고 및 도매 휴무 일정 안내"
                           className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-sm focus:outline-none focus:border-amber-500"
                         />
                       </div>
@@ -1766,11 +1910,217 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                     )}
                   </div>
                 </section>
+
+                {/* 7-3: 이용약관 및 개인정보처리방침 관리 */}
+                <section className="pt-8 border-t border-zinc-200">
+                  <form onSubmit={handleSaveLegalSubmit} className="space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-zinc-950">
+                          이용약관 및 개인정보처리방침 내용 수정 및 관리
+                        </h3>
+                        <p className="text-xs text-zinc-500 mt-0.5">
+                          고객들이 하단 푸터나 회원가입·주문서에서 확인하는 이용약관 및 개인정보처리방침 전문을 직접 수정하고 저장할 수 있습니다.
+                        </p>
+                      </div>
+                      <button
+                        type="submit"
+                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-lg bg-zinc-950 text-white text-xs font-bold hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
+                      >
+                        약관 내용 변경 저장
+                      </button>
+                    </div>
+
+                    {legalSaveMessage && (
+                      <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium">
+                        {legalSaveMessage}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div className="space-y-2">
+                        <label className="block text-xs font-semibold text-zinc-800">
+                          이용약관 전문 (Terms of Service)
+                        </label>
+                        <textarea
+                          rows={12}
+                          value={adminTermsInput}
+                          onChange={(e) => setAdminTermsInput(e.target.value)}
+                          className="w-full p-3.5 rounded-xl border border-zinc-300 text-xs font-mono focus:outline-none focus:border-amber-500 resize-y bg-white"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="block text-xs font-semibold text-zinc-800">
+                          개인정보처리방침 전문 (Privacy Policy)
+                        </label>
+                        <textarea
+                          rows={12}
+                          value={adminPrivacyInput}
+                          onChange={(e) => setAdminPrivacyInput(e.target.value)}
+                          className="w-full p-3.5 rounded-xl border border-zinc-300 text-xs font-mono focus:outline-none focus:border-amber-500 resize-y bg-white"
+                        />
+                      </div>
+                    </div>
+                  </form>
+                </section>
+
+                {/* 7-4: 하단 푸터 사업자 정보 및 고객센터 안내 설정 */}
+                <section className="pt-8 border-t border-zinc-200">
+                  <form onSubmit={handleSaveBusinessSubmit} className="space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="inline-flex items-center gap-2 text-sm font-bold text-zinc-950">
+                          <Building2 className="w-4 h-4 text-amber-600" />
+                          <span>하단 푸터(Footer) 사업자 정보 및 고객센터 설정</span>
+                        </h3>
+                        <p className="text-xs text-zinc-500 mt-0.5">
+                          상호명, 대표자명, 사업자번호, 통신판매업신고번호, 고객센터 운영시간·이메일·카카오톡 채널을 저장하면 쇼핑몰 하단에 즉시 반영됩니다.
+                        </p>
+                      </div>
+                      <button
+                        type="submit"
+                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-lg bg-amber-500 text-zinc-950 text-xs font-bold hover:bg-amber-400 transition-colors cursor-pointer shrink-0"
+                      >
+                        사업자 정보 저장
+                      </button>
+                    </div>
+
+                    {bizSaveMessage && (
+                      <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium">
+                        {bizSaveMessage}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-5 rounded-xl border border-zinc-200 bg-zinc-50/70">
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          상호명
+                        </label>
+                        <input
+                          type="text"
+                          value={bizDraft.companyName}
+                          onChange={(e) =>
+                            setBizDraft({ ...bizDraft, companyName: e.target.value })
+                          }
+                          placeholder="망고의류 (MANGO APPAREL)"
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          대표자명
+                        </label>
+                        <input
+                          type="text"
+                          value={bizDraft.ceoName}
+                          onChange={(e) =>
+                            setBizDraft({ ...bizDraft, ceoName: e.target.value })
+                          }
+                          placeholder="미입력 시 '추후 기재 예정' 표시"
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          사업자등록번호
+                        </label>
+                        <input
+                          type="text"
+                          value={bizDraft.businessNumber}
+                          onChange={(e) =>
+                            setBizDraft({ ...bizDraft, businessNumber: e.target.value })
+                          }
+                          placeholder="예: 123-45-67890"
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs tabular-nums focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          통신판매업신고번호
+                        </label>
+                        <input
+                          type="text"
+                          value={bizDraft.mailOrderNumber}
+                          onChange={(e) =>
+                            setBizDraft({ ...bizDraft, mailOrderNumber: e.target.value })
+                          }
+                          placeholder="예: 2026-서울강남-0000"
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          고객센터 운영시간
+                        </label>
+                        <input
+                          type="text"
+                          value={bizDraft.csHours}
+                          onChange={(e) =>
+                            setBizDraft({ ...bizDraft, csHours: e.target.value })
+                          }
+                          placeholder="평일 10:00 ~ 17:00 (주말/공휴일 휴무)"
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          고객센터 이메일 문의
+                        </label>
+                        <input
+                          type="email"
+                          value={bizDraft.csEmail}
+                          onChange={(e) =>
+                            setBizDraft({ ...bizDraft, csEmail: e.target.value })
+                          }
+                          placeholder="cs@mangoapparel.com"
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          카카오톡 채널 아이디
+                        </label>
+                        <input
+                          type="text"
+                          value={bizDraft.kakaoChannelId}
+                          onChange={(e) =>
+                            setBizDraft({ ...bizDraft, kakaoChannelId: e.target.value })
+                          }
+                          placeholder="@망고의류"
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2 lg:col-span-4">
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          카카오톡 채널 상담 링크 URL
+                        </label>
+                        <input
+                          type="url"
+                          value={bizDraft.kakaoChannelUrl}
+                          onChange={(e) =>
+                            setBizDraft({ ...bizDraft, kakaoChannelUrl: e.target.value })
+                          }
+                          placeholder="https://pf.kakao.com/..."
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs font-mono focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+                    </div>
+                  </form>
+                </section>
+                </>
+                )}
               </div>
             )}
 
             {/* TAB 8: 회원 관리 */}
-            {activeTab === 'members' && (
+            {activeTab === 'members' && canAccessTab(currentRole, 'members') && (
               <MemberManagementTab
                 members={members}
                 orders={orders}
@@ -1781,11 +2131,21 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
             )}
 
             {/* TAB 9: 상품 문의 관리 */}
-            {activeTab === 'inquiries' && (
+            {activeTab === 'inquiries' && canAccessTab(currentRole, 'inquiries') && (
               <ProductInquiryTab
                 inquiries={inquiries}
                 onSaveAnswer={onAnswerInquiry}
                 onDeleteInquiry={onDeleteInquiry}
+              />
+            )}
+
+            {/* TAB 10: 직원 및 권한 관리 (최고관리자 전용) */}
+            {activeTab === 'staff' && currentRole === 'ADMIN' && (
+              <StaffManagementTab
+                staffAccounts={staffAccounts}
+                onAddStaff={onAddStaff}
+                onUpdateStaff={onUpdateStaff}
+                onDeleteStaff={onDeleteStaff}
               />
             )}
           </div>
