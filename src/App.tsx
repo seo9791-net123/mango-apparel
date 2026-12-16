@@ -560,39 +560,48 @@ export default function App() {
     persistStorage(STORAGE_STAFF_KEY, staffAccounts);
   }, [staffAccounts, persistStorage]);
 
+  const [isRemoteLoaded, setIsRemoteLoaded] = useState(false);
+
   // Firebase 실시간 동기화 (마운트 시 로드, 변경 시 클라우드 저장)
   useEffect(() => {
     let cancelled = false;
-    loadStateFromFirestore().then((remote) => {
-      if (cancelled || !remote) return;
-      if (remote.products) setProducts(normalizeProducts(remote.products));
-      if (remote.cart) setCart(remote.cart);
-      if (remote.members) setMembers(remote.members);
-      if (remote.orders) setOrders(normalizeOrders(remote.orders));
-      if (remote.inbounds) setInbounds(normalizeInbounds(remote.inbounds));
-      if (remote.inventory) setInventory(remote.inventory);
-      if (remote.ledger) setLedger(normalizeLedger(remote.ledger));
-      if (remote.inquiries) setInquiries(normalizeInquiries(remote.inquiries));
-      if (remote.visitorLogs) setVisitorLogs(remote.visitorLogs);
-      if (remote.notices) setNotices(normalizeNotices(remote.notices));
-      if (remote.heroConfig) setHeroConfig(normalizeHeroConfig(remote.heroConfig));
-      if (remote.banners) setBanners(remote.banners);
-      if (remote.termsText !== undefined) {
-        setCustomTermsText(normalizeLegalText(remote.termsText));
-      }
-      if (remote.privacyText !== undefined) {
-        setCustomPrivacyText(normalizeLegalText(remote.privacyText));
-      }
-      if (remote.businessInfo) setBusinessInfo(remote.businessInfo);
-      if (remote.staffAccounts) setStaffAccounts(remote.staffAccounts);
-      showToast("Firebase('mango-apparel') 클라우드 데이터 연동 완료");
-    });
+    loadStateFromFirestore()
+      .then((remote) => {
+        if (cancelled || !remote) return;
+        if (remote.products) setProducts(normalizeProducts(remote.products));
+        if (remote.cart) setCart(remote.cart);
+        if (remote.members) setMembers(remote.members);
+        if (remote.orders) setOrders(normalizeOrders(remote.orders));
+        if (remote.inbounds) setInbounds(normalizeInbounds(remote.inbounds));
+        if (remote.inventory) setInventory(remote.inventory);
+        if (remote.ledger) setLedger(normalizeLedger(remote.ledger));
+        if (remote.inquiries) setInquiries(normalizeInquiries(remote.inquiries));
+        if (remote.visitorLogs) setVisitorLogs(remote.visitorLogs);
+        if (remote.notices) setNotices(normalizeNotices(remote.notices));
+        if (remote.heroConfig) setHeroConfig(normalizeHeroConfig(remote.heroConfig));
+        if (remote.banners) setBanners(remote.banners);
+        if (remote.termsText !== undefined) {
+          setCustomTermsText(normalizeLegalText(remote.termsText));
+        }
+        if (remote.privacyText !== undefined) {
+          setCustomPrivacyText(normalizeLegalText(remote.privacyText));
+        }
+        if (remote.businessInfo) setBusinessInfo(remote.businessInfo);
+        if (remote.staffAccounts) setStaffAccounts(remote.staffAccounts);
+        showToast("Firebase('mango-apparel') 클라우드 데이터 연동 완료");
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsRemoteLoaded(true);
+        }
+      });
     return () => {
       cancelled = true;
     };
   }, [showToast]);
 
   useEffect(() => {
+    if (!isRemoteLoaded) return;
     const timer = window.setTimeout(() => {
       saveStateToFirestore({
         products,
@@ -615,6 +624,7 @@ export default function App() {
     }, 600);
     return () => window.clearTimeout(timer);
   }, [
+    isRemoteLoaded,
     products,
     cart,
     members,

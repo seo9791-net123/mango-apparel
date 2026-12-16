@@ -15,7 +15,11 @@ import {
   DetailImageWidthMode,
   ImageDisplaySettings,
 } from '../types/store';
-import { compressImageFile, compressImageFiles } from '../utils/imageCompression';
+import {
+  compressImageFile,
+  compressImageFiles,
+  estimateUtf8Bytes,
+} from '../utils/imageCompression';
 import {
   DEFAULT_IMAGE_DISPLAY_SETTINGS,
   UPLOAD_RESOLUTION_PRESETS,
@@ -105,9 +109,21 @@ export const ImageUploader: React.FC<ImageUploaderProps> = (props) => {
     buttonLabel ||
     (mode === 'multiple' ? '내 PC 파일 업로드 (여러 장 선택)' : '내 PC 파일 업로드');
 
+  const MAX_GALLERY_BYTES = 720 * 1024;
+  const currentGalleryBytes =
+    mode === 'multiple'
+      ? props.values.reduce(
+          (sum, item) =>
+            sum + (item.url.startsWith('data:image/') ? estimateUtf8Bytes(item.url) : 0),
+          0
+        )
+      : 0;
+
   const resolvedHelperText =
     props.helperText ||
-    `JPG, PNG, WEBP 지원 · 선택 해상도(가로 최대 ${activePreset.maxWidth}px) 자동 최적화`;
+    `JPG, PNG, WEBP 지원 · 가로 최대 ${activePreset.maxWidth}px · JPEG ${Math.round(
+      activePreset.quality * 100
+    )}% 자동 압축 (Firestore 직접 저장)`;
 
   const handleFilesSelected = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -115,29 +131,71 @@ export const ImageUploader: React.FC<ImageUploaderProps> = (props) => {
     setIsCompressing(true);
 
     try {
-      const compressionOptions = {
-        maxWidth: activePreset.maxWidth,
-        quality: activePreset.quality,
-      };
-
       if (mode === 'single') {
         const firstFile = fileList[0];
-        const compressed = await compressImageFile(firstFile, compressionOptions);
+        const compressed = await compressImageFile(firstFile, {
+          maxWidth: activePreset.maxWidth,
+          quality: activePreset.quality,
+          maxBytes: 350 * 1024,
+        });
+        if (estimateUtf8Bytes(compressed) > 650 * 1024) {
+          setUploadError(
+            '이미지 용량이 Firestore 문서 제한(1MB)에 가까워 저장할 수 없습니다. 더 작은 이미지를 선택해 주세요.'
+          );
+          return;
+        }
         props.onChange(compressed);
       } else {
+        const remainingBytes = MAX_GALLERY_BYTES - currentGalleryBytes;
+        if (remainingBytes < 45 * 1024) {
+          setUploadError(
+            '상세 이미지 합계 용량이 Firestore 안전 기준(720KB)에 도달했습니다. 기존 이미지를 일부 삭제한 뒤 추가해 주세요.'
+          );
+          return;
+        }
+
+        const perImageBudget = Math.max(
+          60 * 1024,
+          Math.min(220 * 1024, Math.floor(remainingBytes / Math.max(1, fileList.length)))
+        );
+
         const { dataUrls, failedCount, lastError } = await compressImageFiles(
           fileList,
-          compressionOptions
+          {
+            maxWidth: activePreset.maxWidth,
+            quality: activePreset.quality,
+            maxBytes: perImageBudget,
+          }
         );
-        if (dataUrls.length > 0) {
-          const newItems: DetailImageLayoutItem[] = dataUrls.map((url) => ({
+
+        let runningBytes = currentGalleryBytes;
+        const acceptedUrls: string[] = [];
+        let skippedOverLimit = 0;
+
+        for (const url of dataUrls) {
+          const itemBytes = estimateUtf8Bytes(url);
+          if (runningBytes + itemBytes <= MAX_GALLERY_BYTES) {
+            runningBytes += itemBytes;
+            acceptedUrls.push(url);
+          } else {
+            skippedOverLimit += 1;
+          }
+        }
+
+        if (acceptedUrls.length > 0) {
+          const newItems: DetailImageLayoutItem[] = acceptedUrls.map((url) => ({
             url,
             widthMode: '100',
             heightMode: 'auto',
           }));
           props.onChange([...props.values, ...newItems]);
         }
-        if (failedCount > 0) {
+
+        if (skippedOverLimit > 0) {
+          setUploadError(
+            `Firestore 문서당 1MB 제한 보호를 위해 ${skippedOverLimit}장은 추가되지 않았습니다. (현재 상세 사진 용량 한도 초과)`
+          );
+        } else if (failedCount > 0) {
           setUploadError(
             lastError || `${failedCount}개의 파일을 이미지로 변환하지 못했습니다.`
           );
@@ -495,7 +553,12 @@ export const ImageUploader: React.FC<ImageUploaderProps> = (props) => {
         <div className="space-y-2 pt-1">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
             <span>
-              등록된 상세 사진 <strong className="text-zinc-900">{props.values.length}장</strong> · 각 사진별 가로 폭과 높이 비율을 지정하세요.
+              등록된 상세 사진 <strong className="text-zinc-900">{props.values.length}장</strong>
+              {currentGalleryBytes > 0 && (
+                <span className="ml-1.5 text-zinc-500 tabular-nums">
+                  (업로드 용량 {Math.round(currentGalleryBytes / 1024)}KB / 720KB)
+                </span>
+              )}
             </span>
             <span className="text-amber-700 font-medium">
               50% 반폭 연속 선택 시 2단 나란히 배치

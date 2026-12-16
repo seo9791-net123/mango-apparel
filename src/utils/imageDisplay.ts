@@ -24,21 +24,21 @@ export interface UploadResolutionPreset {
 export const UPLOAD_RESOLUTION_PRESETS: UploadResolutionPreset[] = [
   {
     id: 'standard',
-    label: '표준 웹 최적화 (가로 1000px · 권장)',
-    maxWidth: 1000,
-    quality: 0.8,
+    label: 'Firestore 최적화 (가로 800px · 품질 70% 권장)',
+    maxWidth: 800,
+    quality: 0.7,
   },
   {
     id: 'high',
-    label: '고화질 상세용 (가로 1400px)',
-    maxWidth: 1400,
-    quality: 0.85,
+    label: '배너·대표 선명 (가로 800px · 품질 78%)',
+    maxWidth: 800,
+    quality: 0.78,
   },
   {
     id: 'light',
-    label: '가벼운 용량 (가로 700px)',
-    maxWidth: 700,
-    quality: 0.78,
+    label: '초경량 다중 업로드 (가로 600px · 품질 60%)',
+    maxWidth: 600,
+    quality: 0.6,
   },
 ];
 
